@@ -34,6 +34,14 @@ DANGEROUS_PATTERNS=(
   "--no-verify"
 )
 
+# Exception (owner's PR workflow, see .claude/skills/pr): allow a plain,
+# non-force push of a feature branch, as a standalone command only.
+# Pushing main/master stays blocked; main changes only via merged PRs.
+if echo "$COMMAND" | grep -qE '^git push( -u)? origin [A-Za-z0-9._/-]+$' \
+   && ! echo "$COMMAND" | grep -qE 'origin (main|master|HEAD)$'; then
+  exit 0
+fi
+
 for pattern in "${DANGEROUS_PATTERNS[@]}"; do
   if echo "$COMMAND" | grep -qE -- "$pattern"; then
     echo "BLOCKED: '$COMMAND' matches dangerous git pattern '$pattern'. The user has prevented you from doing this. Ask the user to run it themselves if it is really needed." >&2
