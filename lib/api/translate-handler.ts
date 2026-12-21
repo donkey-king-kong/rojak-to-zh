@@ -1,3 +1,5 @@
+import { MissingConfigError } from "../translation/config";
+import { TranslationError, type FailureReason } from "../translation/errors";
 import type { RateLimiter } from "./rate-limiter";
 import type { TargetVariety, TranslateInput } from "../translation/types";
 
@@ -12,8 +14,11 @@ export class ServerMisconfiguredError extends Error {
   }
 }
 
+/** Fixed codes explaining a 500/502, for debugging deploys. Never free text. */
+export type LogReason = FailureReason | "missing_app_password" | `missing_${string}`;
+
 /** Never contains text, translations, passwords, IPs or keys (ADR-0007). */
-export type LogEntry = { status: number; code?: string; ms: number };
+export type LogEntry = { status: number; code?: string; reason?: LogReason; ms: number };
 
 export type TranslateHandlerDeps = {
   translate(input: TranslateInput, options: { signal: AbortSignal }): Promise<string>;
@@ -83,17 +88,23 @@ export function createTranslateHandler(deps: TranslateHandlerDeps) {
   return async function handle(request: Request): Promise<Response> {
     const start = deps.now();
 
-    function respond(status: number, body: unknown, extra: Record<string, string> = {}, code?: string) {
-      deps.log({ status, ...(code && { code }), ms: deps.now() - start });
+    function respond(
+      status: number,
+      body: unknown,
+      extra: Record<string, string> = {},
+      code?: string,
+      reason?: LogReason,
+    ) {
+      deps.log({ status, ...(code && { code }), ...(reason && { reason }), ms: deps.now() - start });
       return new Response(JSON.stringify(body), {
         status,
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...extra },
       });
     }
 
-    function fail(code: ErrorCode, extra: Record<string, string> = {}) {
+    function fail(code: ErrorCode, extra: Record<string, string> = {}, reason?: LogReason) {
       const [status, message] = ERRORS[code];
-      return respond(status, { error: { code, message } }, extra, code);
+      return respond(status, { error: { code, message } }, extra, code, reason);
     }
 
     // 1. Rate limit first, so password guessing is limited too.
@@ -107,7 +118,7 @@ export function createTranslateHandler(deps: TranslateHandlerDeps) {
     try {
       passwordOk = deps.checkPassword(request.headers.get("x-app-password") ?? "");
     } catch {
-      return fail("server_misconfigured");
+      return fail("server_misconfigured", {}, "missing_app_password");
     }
     if (!passwordOk) return fail("wrong_password");
 
@@ -124,14 +135,29 @@ export function createTranslateHandler(deps: TranslateHandlerDeps) {
     // 4. Translate with a timeout. Never expose or log the error itself.
     const signal = AbortSignal.timeout(deps.timeoutMs);
     const aborted = new Promise<never>((_resolve, reject) => {
-      signal.addEventListener("abort", () => reject(new Error("timeout")), { once: true });
+      signal.addEventListener(
+        "abort",
+        () => reject(new TranslationError("Timed out.", "timeout")),
+        { once: true },
+      );
     });
     try {
       const translation = await Promise.race([deps.translate(parsed.input, { signal }), aborted]);
-      if (typeof translation !== "string" || translation === "") return fail("translation_failed");
+      if (typeof translation !== "string" || translation === "") {
+        return fail("translation_failed", {}, "empty_output");
+      }
       return respond(200, { translation });
-    } catch {
-      return fail("translation_failed");
+    } catch (error) {
+      // A missing LLM_* variable is a deploy mistake, not a passing failure.
+      if (error instanceof MissingConfigError) {
+        return fail("server_misconfigured", {}, `missing_${error.variable}`);
+      }
+      const reason: FailureReason = signal.aborted
+        ? "timeout"
+        : error instanceof TranslationError
+          ? error.reason
+          : "unexpected";
+      return fail("translation_failed", {}, reason);
     }
   };
 }

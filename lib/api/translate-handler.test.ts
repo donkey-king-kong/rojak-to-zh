@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MissingConfigError } from "../translation/config";
 import { TranslationError } from "../translation/errors";
 import type { TranslateInput } from "../translation/types";
 import { createRateLimiter } from "./rate-limiter";
@@ -183,6 +184,46 @@ describe("translation failures", () => {
     expect(res.status).toBe(502);
     expect((await errorOf(res)).code).toBe("translation_failed");
     expect(calls).toHaveLength(0); // overridden translate records nothing
+  });
+
+  it.each([
+    ["provider status", () => new TranslationError("x", "provider_status_401"), "provider_status_401"],
+    ["unreachable provider", () => new TranslationError("x", "provider_unreachable"), "provider_unreachable"],
+    ["bad body", () => new TranslationError("x", "bad_response"), "bad_response"],
+    ["empty output", () => new TranslationError("x", "empty_output"), "empty_output"],
+    ["unexpected error", () => new Error("boom"), "unexpected"],
+  ])("logs a fixed reason for a %s", async (_n, make, reason) => {
+    const { handler, logs } = setup({
+      translate: async () => {
+        throw make();
+      },
+    });
+    const res = await handler(req(valid));
+    expect(res.status).toBe(502);
+    expect(logs).toEqual([{ status: 502, code: "translation_failed", reason, ms: 0 }]);
+  });
+
+  it("logs reason timeout when the request times out", async () => {
+    const { handler, logs } = setup({
+      timeoutMs: 20,
+      translate: () => new Promise(() => {}),
+    });
+    await handler(req(valid));
+    expect(logs[0]).toMatchObject({ status: 502, reason: "timeout" });
+  });
+
+  it("returns 500 server_misconfigured when an LLM_* variable is missing", async () => {
+    const { handler, logs } = setup({
+      translate: async () => {
+        throw new MissingConfigError("LLM_MODEL");
+      },
+    });
+    const res = await handler(req(valid));
+    expect(res.status).toBe(500);
+    expect((await errorOf(res)).code).toBe("server_misconfigured");
+    expect(logs).toEqual([
+      { status: 500, code: "server_misconfigured", reason: "missing_LLM_MODEL", ms: 0 },
+    ]);
   });
 
   it("passes an abort signal to translate", async () => {

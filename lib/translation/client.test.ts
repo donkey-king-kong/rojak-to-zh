@@ -87,6 +87,7 @@ describe("createOpenAICompatibleClient", () => {
     const error = await client.complete(messages).catch((e) => e);
     expect(error).toBeInstanceOf(TranslationError);
     expect(error.message).toContain("401");
+    expect(error.reason).toBe("provider_status_401");
     expect(error.message).not.toContain(KEY);
     expect(error.message).not.toContain(TEXT);
   });
@@ -101,6 +102,7 @@ describe("createOpenAICompatibleClient", () => {
     const { client } = setup(res);
     const error = await client.complete(messages).catch((e) => e);
     expect(error).toBeInstanceOf(TranslationError);
+    expect(error.reason).toBe("bad_response");
     expect(error.message).not.toContain(KEY);
     expect(error.message).not.toContain(TEXT);
   });
@@ -111,6 +113,7 @@ describe("createOpenAICompatibleClient", () => {
     });
     const error = await client.complete(messages).catch((e) => e);
     expect(error).toBeInstanceOf(TranslationError);
+    expect(error.reason).toBe("provider_unreachable");
     expect(error.message).not.toContain(KEY);
     expect(error.message).not.toContain(TEXT);
   });

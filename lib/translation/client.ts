@@ -53,12 +53,14 @@ export function createOpenAICompatibleClient(
           options?.signal?.aborted
             ? "The translation request was aborted or timed out."
             : "Could not reach the translation provider.",
+          options?.signal?.aborted ? "timeout" : "provider_unreachable",
         );
       }
 
       if (!response.ok) {
         throw new TranslationError(
           `The translation provider returned status ${response.status}.`,
+          `provider_status_${response.status}`,
         );
       }
 
@@ -66,11 +68,11 @@ export function createOpenAICompatibleClient(
       try {
         body = await response.json();
       } catch {
-        throw new TranslationError("The translation provider returned an unreadable response.");
+        throw new TranslationError("The translation provider returned an unreadable response.", "bad_response");
       }
       const content = extractContent(body);
       if (content === undefined) {
-        throw new TranslationError("The translation provider returned an unexpected response.");
+        throw new TranslationError("The translation provider returned an unexpected response.", "bad_response");
       }
       return content;
     },
