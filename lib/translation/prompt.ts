@@ -38,12 +38,21 @@ export function buildSystemPrompt(targetVariety: TargetVariety): string {
   return `${COMMON}\n\n${VARIETY_GUIDANCE[targetVariety]}`;
 }
 
+/**
+ * Replaces the "<" of any literal source_text / context_note tag (open or
+ * close, any case, optional spaces) with a full-width "＜", so user text can't
+ * close its own delimiters and smuggle in instructions.
+ */
+export function neutraliseDelimiters(text: string): string {
+  return text.replace(/<(?=\s*\/?\s*(?:source_text|context_note)\s*>)/gi, "＜");
+}
+
 export function buildPrompt(input: TranslateInput): ChatMessage[] {
   const parts: string[] = [];
   if (input.contextNote?.trim()) {
-    parts.push(`<context_note>\n${input.contextNote}\n</context_note>`);
+    parts.push(`<context_note>\n${neutraliseDelimiters(input.contextNote)}\n</context_note>`);
   }
-  parts.push(`<source_text>\n${input.sourceText}\n</source_text>`);
+  parts.push(`<source_text>\n${neutraliseDelimiters(input.sourceText)}\n</source_text>`);
   return [
     { role: "system", content: buildSystemPrompt(input.targetVariety) },
     { role: "user", content: parts.join("\n\n") },

@@ -37,6 +37,6 @@ export async function translate(
     signal: deps.signal,
   });
   const text = clean(raw);
-  if (!text) throw new TranslationError("The model returned an empty translation.");
+  if (!text) throw new TranslationError("The model returned an empty translation.", "empty_output");
   return text;
 }
