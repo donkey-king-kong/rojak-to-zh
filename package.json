@@ -3,13 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "NODE_OPTIONS=--use-system-ca next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "eval": "tsx --env-file-if-exists=.env scripts/eval.ts"
+    "eval": "NODE_OPTIONS=--use-system-ca tsx --env-file-if-exists=.env scripts/eval.ts"
   },
   "dependencies": {
     "next": "16.5.3",
