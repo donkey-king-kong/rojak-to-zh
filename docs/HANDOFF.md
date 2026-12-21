@@ -78,7 +78,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 1. **Scaffold.** Next.js (App Router, TypeScript, strict), ESLint, Vitest, `.env.example`, `.gitignore`, a minimal page, and a GitHub Actions CI workflow running lint, typecheck and test on PRs.
 2. **Translation module + example set checks.** Write `buildPrompt` and `translate` test-first against a fake chat client. Turn the hard checks in `docs/examples.md` (`zh`, `no-particle`, `keep:`, `no-keep:`, `polite`) into a checker function with unit tests. Add `npm run eval`, which calls the real API for every example and prints output beside the reference translation and the check results. It must not run in CI, because it needs the key and costs money.
 3. **Translate endpoint.** Password check, validation, limits, rate limit, error mapping and timeout. Test it by calling the handler directly with a fake translator.
-4. **UI.** Source text box with a live character count, context note field, variety picker (default Mainland, last choice in `localStorage`), Translate button (Cmd/Ctrl+Enter), result with a Copy button that works on touch screens, and loading and error states for all five errors. The password is entered once and kept in `localStorage`; a 401 clears it and asks again. Make sure Chinese fonts fall back properly, meet WCAG AA, and work by keyboard and on mobile.
+4. **UI.** Source text box with a live character count, context note field, variety picker (default Mainland, last choice in `localStorage`), Translate button (Cmd/Ctrl+Enter), result with a Copy button that works on touch screens, and loading and error states for all five errors. The password is entered once and kept in `localStorage`; a 401 clears it and asks again. Mark the translation output `lang="zh-Hans"` (the page itself stays `lang="en"`). Make sure Chinese fonts fall back properly, meet WCAG AA, and work by keyboard and on mobile.
 5. **Deploy.** Connect the repo to Vercel, set the environment variables, smoke-test on a phone and a laptop, and run `npm run eval` once against production settings.
 
 ## Testing
@@ -92,8 +92,8 @@ Accounts, history, user word lists, formality switch, alternatives or notes, tra
 
 ## Owner checklist (manual, not code)
 
-- [ ] Set a low monthly spend limit in the DeepSeek console (ADR-0004).
-- [ ] Enable GitHub secret scanning and push protection on the repo.
+- [x] Set a low monthly spend limit in the DeepSeek console (ADR-0004).
+- [x] Enable GitHub secret scanning and push protection on the repo.
 - [ ] Add `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` and `APP_PASSWORD` in the Vercel project settings.
 - [ ] Review the reference translations in `docs/examples.md` and mark it "reviewed".
 - [ ] If the key is ever committed: revoke it at DeepSeek immediately.
