@@ -29,7 +29,7 @@ Browser (one page)
 |---|---|
 | `LLM_BASE_URL` | DeepSeek API base URL |
 | `LLM_API_KEY` | DeepSeek secret key. Server only, never in the repo. |
-| `LLM_MODEL` | DeepSeek **chat** (non-reasoning) model ID |
+| `LLM_MODEL` | DeepSeek model ID (`deepseek-flash`; thinking is turned off in code, see ADR-0006) |
 | `APP_PASSWORD` | Shared access password |
 
 Check the current base URL and model ID against DeepSeek's official API docs at build time; don't trust values written from memory (ADR-0006). Commit `.env.example` with these names and empty values. `.env*` (except `.env.example`) must be in `.gitignore`.
@@ -67,7 +67,7 @@ The system prompt must tell the model to:
 3. Understand Rojak English: discourse particles (*lah, leh, lor, meh, ah*) become Chinese tone and particles, never stay as Latin text. Loanwords (*shiok, paiseh, kiasu, makan, tapau, sian, alamak*) are translated by meaning. Local grammar (*"can or not?"*, *"eat already?"*) is read correctly.
 4. Match the tone of the source text: casual stays casual, polite stays polite.
 5. **Kept English** (ADR-0001): keep English words where a native speaker of that variety would. Singapore/Malaysia keeps more (meeting, free, ok); Mainland keeps fewer (app, deadline, OK).
-6. Use variety vocabulary: Mainland (地铁, 咖啡店, 公共住房) vs Singapore/Malaysia (组屋, 巴刹, 歹势 where natural). Use simplified characters in both.
+6. Use variety vocabulary: Mainland (地铁, 咖啡店, 公共住房) vs Singapore/Malaysia (组屋, 巴刹; but *paiseh* is 不好意思, not 歹势, per the owner). Use simplified characters in both.
 7. Use the context note only to steer meaning and tone. Never translate it or mention it.
 8. Output **only** the translation: no quotes, notes, romanisation or alternatives.
 

@@ -8,7 +8,7 @@ const VARIETY_GUIDANCE: Record<TargetVariety, string> = {
   ].join("\n"),
   "sg-my": [
     "Target variety: Singapore/Malaysia Chinese, in simplified characters (not traditional).",
-    "- Write as a native Chinese speaker in Singapore or Malaysia would, using local vocabulary where it is natural (组屋, 巴刹, 歹势, 咖啡店).",
+    "- Write as a native Chinese speaker in Singapore or Malaysia would, using local vocabulary where it is natural (组屋, 巴刹, 咖啡店). Everyday apologies and thanks stay standard (不好意思, 谢谢).",
     "- Keep more English words than mainland Chinese would. Words such as meeting, free, ok, email or deadline stay in English when that is how people there say it; translate the rest.",
   ].join("\n"),
 };

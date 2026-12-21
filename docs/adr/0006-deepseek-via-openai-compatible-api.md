@@ -19,3 +19,7 @@ The owner already has a DeepSeek API key. DeepSeek models are strong at Chinese 
 
 - Switching provider or model (another DeepSeek model, Claude, GPT, etc.) is a settings change plus a check against the example set, not a code change.
 - DeepSeek processes requests on servers in China. Fine for personal use, but don't send text you wouldn't want stored by a third party.
+
+## Addendum (2026-12-21): thinking must be disabled
+
+Checked against DeepSeek's docs at build time: the base URL is `https://api.deepseek.com` and the model is `deepseek-flash`. Its thinking mode is **on by default**, and temperature has no effect while it is on. To get the chat (non-reasoning) behaviour this ADR chose, every request sends `thinking: { type: "disabled" }` and temperature 1.3 (DeepSeek's recommendation for translation). Both are set in one place in the translation module's config, so the eval script and the translate endpoint cannot drift apart. If `LLM_MODEL` changes to another provider, revisit these two settings.

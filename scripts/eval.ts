@@ -7,33 +7,24 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createOpenAICompatibleClient } from "../lib/translation/client";
+import { createChatClientFromEnv, MissingConfigError } from "../lib/translation/config";
 import { parseExamples, runChecks } from "../lib/translation/examples";
 import { translate } from "../lib/translation/translate";
 
-// DeepSeek's docs recommend temperature 1.3 for translation, and say thinking
-// is ON unless disabled (and temperature has no effect while it is on).
-const TEMPERATURE = 1.3;
-const EXTRA_BODY = { thinking: { type: "disabled" } };
 const TIMEOUT_MS = 30_000;
 
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    console.error(`Missing ${name}. Set it in .env (see .env.example).`);
-    process.exit(1);
-  }
-  return value;
-}
-
 async function main() {
-  const chat = createOpenAICompatibleClient({
-    baseUrl: requireEnv("LLM_BASE_URL"),
-    apiKey: requireEnv("LLM_API_KEY"),
-    model: requireEnv("LLM_MODEL"),
-    temperature: TEMPERATURE,
-    extraBody: EXTRA_BODY,
-  });
+  let chat;
+  try {
+    // Same request settings as the translate endpoint (temperature, thinking off).
+    chat = createChatClientFromEnv(process.env);
+  } catch (error) {
+    if (error instanceof MissingConfigError) {
+      console.error(error.message);
+      process.exit(1);
+    }
+    throw error;
+  }
 
   const examples = parseExamples(
     readFileSync(join(process.cwd(), "docs/examples.md"), "utf8"),
