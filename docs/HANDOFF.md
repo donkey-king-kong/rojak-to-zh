@@ -53,7 +53,8 @@ Errors, as `{ "error": { "code": "...", "message": "..." } }`:
 | 401 | `wrong_password` | Missing or wrong password (use a constant-time compare) |
 | 400 | `invalid_input` | Bad JSON, empty source text, unknown variety |
 | 413 | `text_too_long` | Source text over 2,000 chars or context note over 300 |
-| 429 | `rate_limited` | Over the limit (best-effort in-memory, per IP: 10/min, 200/day) |
+| 429 | `rate_limited` | Over the limit (best-effort in-memory, per IP: 10/min, 200/day). Includes a `Retry-After` header in seconds. Checked before the password. |
+| 500 | `server_misconfigured` | `APP_PASSWORD` is not set on the server (fails closed; nothing is translated) |
 | 502 | `translation_failed` | Provider error, timeout (~30 s) or empty output |
 
 Never log the source text, the context note or translations (ADR-0007). Log only the status code, error code and latency.
