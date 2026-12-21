@@ -92,8 +92,8 @@ Accounts, history, user word lists, formality switch, alternatives or notes, tra
 
 ## Owner checklist (manual, not code)
 
-- [ ] Set a low monthly spend limit in the DeepSeek console (ADR-0004).
-- [ ] Enable GitHub secret scanning and push protection on the repo.
+- [x] Set a low monthly spend limit in the DeepSeek console (ADR-0004).
+- [x] Enable GitHub secret scanning and push protection on the repo.
 - [ ] Add `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` and `APP_PASSWORD` in the Vercel project settings.
 - [ ] Review the reference translations in `docs/examples.md` and mark it "reviewed".
 - [ ] If the key is ever committed: revoke it at DeepSeek immediately.
