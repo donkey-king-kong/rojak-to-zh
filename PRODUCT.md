@@ -1,0 +1,58 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Stack
+
+Next.js (App Router, TypeScript) on Vercel's free tier. See docs/adr/0005-nextjs-on-vercel.md.
+
+## Users
+
+v1 has one user: the owner, a Singapore/Malaysia English speaker who needs to send messages in Chinese. Typical jobs: replying in a chat, writing a short message or email, or posting something, where the Chinese must sound like a real person wrote it. Used on phone and laptop, often mid-conversation, so speed and a short path from paste to copy matter most.
+
+## Product Purpose
+
+Turn Rojak English (Singlish/Manglish) and Standard English into natural Chinese that keeps the meaning and tone of the original. Success: the owner copies the result and sends it without editing it to make it sound less like a machine translation.
+
+## Positioning
+
+Generic translators translate literally and misread Singlish. This one understands local particles, loanwords and grammar, matches tone, lets the user choose Mainland or Singapore/Malaysia Chinese, and keeps English words where a native speaker would (e.g. 我们在做一个 app).
+
+## Operating Context
+
+- Flow: paste the source text, optionally add a context note ("texting my boss"), pick the target variety, translate, copy, then paste into WhatsApp/Telegram/email.
+- Password-protected personal tool; no accounts, no history (docs/adr/0004, 0007).
+- A translation takes a few seconds (LLM call, docs/adr/0006).
+
+## Capabilities and Constraints
+
+- Inputs: source text (max about 2,000 characters), optional context note, target variety (Mainland / Singapore/Malaysia; default Mainland, last choice remembered).
+- Output: one translation in simplified characters plus a copy button. No notes, no alternatives, no formality switch in v1.
+- Errors the UI must handle: wrong password, text too long, rate limited, translation failed.
+- UI language: English.
+- Terminology: follow GLOSSARY.md (Source text, Context note, Target variety, Kept English, Natural Chinese).
+- Undecided: product name and logo beyond the repo name "rojak-to-zh".
+
+## Brand Commitments
+
+None yet. Must not fabricate users, testimonials or usage numbers.
+
+## Evidence on Hand
+
+- docs/examples.md: example source texts with reference translations (draft). Real sample content for UI mockups and empty states.
+- No logo, imagery or brand assets exist.
+
+## Product Principles
+
+1. Paste to copy in as few steps as possible; translating is the only job.
+2. The output is what matters; the UI recedes around the source text and the result.
+3. Natural over literal: kept English and tone match are features, never shown as errors.
+4. Personal and private: nothing stored, nothing that implies an account or a public service.
+
+## Accessibility & Inclusion
+
+Mixed English/Chinese text must render cleanly in both scripts (Chinese font fallback, readable line height). Meet WCAG AA contrast and keyboard use; the copy action must work on touch screens.
