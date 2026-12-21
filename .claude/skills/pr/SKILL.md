@@ -12,7 +12,8 @@ Never commit or push directly to `main`. All work lands through a PR.
 If on `main`, create a feature branch first:
 
 ```bash
-git checkout main && git pull --ff-only
+git checkout main
+git pull --ff-only
 git checkout -b <type>/<short-slug>   # type: feat | fix | chore | docs | refactor | test
 ```
 
@@ -45,7 +46,7 @@ Do all of this without asking for confirmation:
    ```bash
    gh pr merge <n> --squash --delete-branch
    ```
-7. **Sync.** `git checkout main && git pull --ff-only`.
+7. **Sync.** `gh pr merge` usually switches to main and pulls by itself. If not, run `git checkout main` and `git pull --ff-only` as **separate** commands, because the guardrail hook misreads `--ff-only` after `checkout` as a force flag.
 8. **Report** the PR URL and merge result in one or two lines.
 
 ## Never
