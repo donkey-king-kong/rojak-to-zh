@@ -581,3 +581,32 @@ describe("recent translations", () => {
     expect(screen.getAllByRole("button", { name: /^Delete text/ })).toHaveLength(7);
   });
 });
+
+describe("your words", () => {
+  beforeEach(unlocked);
+  const add = (word: string) => {
+    fireEvent.change(screen.getByLabelText(/english word or phrase/i), { target: { value: word } });
+    fireEvent.click(screen.getByText("Add word"));
+  };
+
+  it("remembers words, sends them with a translation, and removes them", async () => {
+    const first = render(<Translator />);
+    add("meeting");
+    fireEvent.click(screen.getByLabelText("Always translate"));
+    add("deadline");
+    first.unmount();
+
+    render(<Translator />);
+    setSource("Meeting before the deadline");
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("能打包吗？", { selector: ".result" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string)).toMatchObject({
+      keepWords: ["meeting"],
+      translateWords: ["deadline"],
+    });
+
+    fireEvent.click(screen.getByLabelText("Remove meeting"));
+    fireEvent.click(screen.getByLabelText("Remove deadline"));
+    expect(window.localStorage.getItem("rojak.words")).toBeNull();
+  });
+});

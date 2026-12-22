@@ -425,3 +425,19 @@ describe("long text", () => {
     expect(seen).toEqual([false, true]);
   });
 });
+
+describe("word lists", () => {
+  it("passes clean lists on", async () => {
+    const { handler, calls } = setup();
+    await handler(req({ ...valid, keepWords: [" app "], translateWords: [] }));
+    expect(calls[0].input).toEqual({ ...valid, keepWords: ["app"] });
+  });
+
+  it("rejects a malformed list", async () => {
+    const { handler, calls } = setup();
+    const res = await handler(req({ ...valid, translateWords: "app" }));
+    expect(res.status).toBe(400);
+    expect((await errorOf(res)).code).toBe("invalid_input");
+    expect(calls).toHaveLength(0);
+  });
+});

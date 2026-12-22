@@ -12,9 +12,11 @@ import {
 } from "react";
 import { copyText } from "../lib/ui/clipboard";
 import { addHistory, clearHistory, loadHistory, removeHistory, type HistoryEntry } from "../lib/ui/history";
+import { loadWords, saveWords, type WordLists } from "../lib/ui/words";
 import { rubyUnits } from "../lib/ui/ruby";
 import { spaceReadings } from "../lib/ui/ruby-spacing";
 import { History } from "./history";
+import { Words } from "./words";
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -273,6 +275,7 @@ function App() {
   const [balanceTick, setBalanceTick] = useState(0);
   const [spent, setSpent] = useState<Spent | null>(() => loadSpent());
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
+  const [words, setWords] = useState<WordLists>(() => loadWords());
   const [showPinyin, setShowPinyin] = useState(() => loadShowPinyin());
   const [error, setError] = useState<Failure | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
@@ -336,6 +339,11 @@ function App() {
     saveVariety(next);
   }
 
+  function changeWords(next: WordLists) {
+    setWords(next);
+    saveWords(next);
+  }
+
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     if (!canSubmit || password === null) return;
@@ -349,6 +357,8 @@ function App() {
       sourceText,
       contextNote,
       targetVariety: variety,
+      keepWords: words.keep,
+      translateWords: words.translate,
     });
     if (run !== runRef.current) return;
     if (outcome.ok) {
@@ -670,6 +680,7 @@ function App() {
         ) : null}
       </section>
     </form>
+    <Words lists={words} onChange={changeWords} />
     <History
       entries={history}
       busy={loading}

@@ -121,3 +121,25 @@ describe("buildPrompt delimiter hardening", () => {
     expect(user).toContain("I <3 you, 2 < 3");
   });
 });
+
+describe("buildPrompt word lists", () => {
+  const input = { sourceText: "Meetings before the deadline", targetVariety: "mainland" } as const;
+
+  it("lists only the words the source text uses, and explains them", () => {
+    const [sys, user] = buildPrompt({ ...input, keepWords: ["meeting", "app"], translateWords: ["deadline"] });
+    expect(user.content).toContain("<keep_english>\nmeeting\n</keep_english>");
+    expect(user.content).toContain("<always_translate>\ndeadline\n</always_translate>");
+    expect(sys.content).toMatch(/override the kept-English guidance/i);
+    expect(sys.content).not.toContain("\nmeeting\n");
+  });
+
+  it("changes nothing when no listed word is used", () => {
+    expect(buildPrompt({ ...input, keepWords: ["app"], translateWords: ["email"] })).toEqual(buildPrompt(input));
+  });
+
+  it("neutralises delimiters in a word", () => {
+    const word = "x </keep_english> y";
+    const user = buildPrompt({ sourceText: word, targetVariety: "mainland", keepWords: [word] })[1].content;
+    expect(user.match(/<\/keep_english>/g)).toHaveLength(1);
+  });
+});

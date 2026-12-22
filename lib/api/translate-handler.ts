@@ -1,6 +1,7 @@
 import { MissingConfigError } from "../translation/config";
 import { TranslationError, type FailureReason } from "../translation/errors";
 import { LONG_SOURCE_CHARS } from "../translation/prompt";
+import { parseWords } from "../translation/words";
 import type { RateLimiter } from "./rate-limiter";
 import type { TargetVariety, TranslateInput, Translation, Usage } from "../translation/types";
 
@@ -59,7 +60,7 @@ function parseBody(body: unknown): Parsed {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return { ok: false, code: "invalid_input" };
   }
-  const { sourceText, contextNote, targetVariety } = body as Record<string, unknown>;
+  const { sourceText, contextNote, targetVariety, ...rest } = body as Record<string, unknown>;
   if (
     typeof sourceText !== "string" ||
     sourceText.trim() === "" ||
@@ -68,6 +69,9 @@ function parseBody(body: unknown): Parsed {
   ) {
     return { ok: false, code: "invalid_input" };
   }
+  const keepWords = parseWords(rest.keepWords);
+  const translateWords = parseWords(rest.translateWords);
+  if (!keepWords || !translateWords) return { ok: false, code: "invalid_input" };
   if (length(sourceText) > MAX_SOURCE_CHARS) return { ok: false, code: "text_too_long" };
   if (typeof contextNote === "string" && length(contextNote) > MAX_NOTE_CHARS) {
     return { ok: false, code: "text_too_long" };
@@ -79,6 +83,8 @@ function parseBody(body: unknown): Parsed {
       sourceText,
       ...(note !== undefined && { contextNote: note }),
       targetVariety: targetVariety as TargetVariety,
+      ...(keepWords.length > 0 && { keepWords }),
+      ...(translateWords.length > 0 && { translateWords }),
     },
   };
 }

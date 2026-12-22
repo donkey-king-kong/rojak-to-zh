@@ -19,8 +19,9 @@ Domain terms for rojak-to-zh. Use these words in code, tickets and docs; avoid t
   - **Mainland**: simplified characters, mainland vocabulary (菜市场, 公共住房).
   - **Singapore/Malaysia**: simplified characters, local vocabulary (巴刹, 组屋).
   _Avoid_: "dialect" (that means Hokkien, Cantonese, etc., not a written variety).
-- **Kept English**: an English word left as-is in the Chinese output because a native speaker would naturally say it in English (e.g. 我们在做一个 app, not 应用程序). Keeping it is a feature, not a translation failure. In v1 the translator decides which words to keep, based on the target variety; there are no user word lists.
+- **Kept English**: an English word left as-is in the Chinese output because a native speaker would naturally say it in English (e.g. 我们在做一个 app, not 应用程序). Keeping it is a feature, not a translation failure. The translator decides which words to keep, based on the target variety, unless a word list says otherwise.
   _Avoid_: "untranslated word" (that implies a mistake).
+- **Word lists**: the owner's own English words, each marked "keep in English" or "always translate". They override the translator's choice (ADR-0011). Shown in the app as "Your words".
 - **Pinyin**: Hanyu Pinyin with tone marks, shown above Chinese characters only. Kept English, digits and punctuation get none.
 - **Tone match**: the translation keeps the register of the source text. Casual chat stays casual (*"Wah shiok lah"* → 哇，爽啊！), polite email stays polite. v1 has no formality setting; the result is the translation only (plus a copy button), with no notes or alternatives.
 

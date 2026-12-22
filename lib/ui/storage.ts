@@ -3,7 +3,8 @@ import type { TargetVariety } from "../translation/types";
 // ADR-0007: the only things kept in the browser are the password, three
 // preferences (the last target variety, whether pinyin is shown, the colour
 // theme), one number (the US$ spent on translations from this device) and the
-// recent translations, which live in history.ts (ADR-0010).
+// recent translations (history.ts, ADR-0010) and the word lists (words.ts,
+// ADR-0011).
 const PASSWORD_KEY = "rojak.password";
 const VARIETY_KEY = "rojak.variety";
 const SHOW_PINYIN_KEY = "rojak.showPinyin";

@@ -33,6 +33,7 @@ Generic translators translate literally and misread Singlish. This one understan
 - Inputs: source text (max 4,000 characters), optional context note, target variety (Mainland / Singapore/Malaysia; default Mainland, last choice remembered).
 - Output: one translation in simplified characters, with Hanyu Pinyin above the Chinese words (can be hidden; docs/adr/0008), plus a copy button that copies only the Chinese, and the US$ cost of that translation. No notes, no alternatives, no formality switch in v1.
 - Spending: the header shows the DeepSeek balance left; tapping it shows topped-up and free credit and the US$ spent from this device (resettable). DeepSeek has no spend-history API, so spend is priced per request (docs/adr/0009).
+- Word lists: the owner can mark English words to always keep or always translate (docs/adr/0011).
 - Recent translations: the last 30 on this device, to reopen, copy or delete.
 - Errors the UI must handle: wrong password, text too long, rate limited, translation failed.
 - UI language: English.
