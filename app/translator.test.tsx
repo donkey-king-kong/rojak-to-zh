@@ -330,13 +330,13 @@ describe("pinyin", () => {
     [...container.querySelectorAll("rt")].map((rt) => rt.textContent);
   const toggle = () => screen.getByRole("button", { name: /^pinyin$/i });
 
-  it("shows pinyin over each Chinese word only, hidden from screen readers", async () => {
+  it("shows each syllable over its own character, hidden from screen readers", async () => {
     const { container } = await translateWith({ translation, pinyin });
-    expect(readings(container)).toEqual(["néng", "dǎ bāo", "ma"]);
+    expect(readings(container)).toEqual(["néng", "dǎ", "bāo", "ma"]);
     for (const rt of container.querySelectorAll("rt")) {
       expect(rt.getAttribute("aria-hidden")).toBe("true");
     }
-    expect(container.querySelector('[lang="zh-Hans"]')?.textContent).toBe("能néng打包dǎ bāo app 吗ma？");
+    expect(container.querySelector('[lang="zh-Hans"]')?.textContent).toBe("能néng打dǎ包bāo app 吗ma？");
     expect(screen.queryByText(/pinyin unavailable/i)).toBeNull();
   });
 
@@ -353,7 +353,7 @@ describe("pinyin", () => {
     const second = await translateWith({ translation, pinyin });
     expect(readings(second.container)).toEqual([]);
     fireEvent.click(toggle());
-    expect(readings(second.container)).toHaveLength(3);
+    expect(readings(second.container)).toHaveLength(4);
     expect(window.localStorage.getItem(PINYIN_KEY)).toBeNull();
   });
 
