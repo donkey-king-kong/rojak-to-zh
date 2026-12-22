@@ -1,9 +1,11 @@
 import type { TargetVariety } from "../translation/types";
 
-// ADR-0007: the only things kept in the browser are the password and the last
-// target variety. Never the source text, context note or translation.
+// ADR-0007: the only things kept in the browser are the password and two
+// preferences: the last target variety and whether pinyin is shown. Never the
+// source text, context note, translation or pinyin.
 const PASSWORD_KEY = "rojak.password";
 const VARIETY_KEY = "rojak.variety";
+const SHOW_PINYIN_KEY = "rojak.showPinyin";
 
 function read(key: string): string | null {
   try {
@@ -30,3 +32,7 @@ export function loadVariety(): TargetVariety {
   return read(VARIETY_KEY) === "sg-my" ? "sg-my" : "mainland";
 }
 export const saveVariety = (variety: TargetVariety) => write(VARIETY_KEY, variety);
+
+/** Pinyin is shown unless it has been switched off. */
+export const loadShowPinyin = () => read(SHOW_PINYIN_KEY) !== "off";
+export const saveShowPinyin = (show: boolean) => write(SHOW_PINYIN_KEY, show ? null : "off");

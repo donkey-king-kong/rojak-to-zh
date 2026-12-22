@@ -59,6 +59,18 @@ describe("buildPrompt", () => {
     expect(sys).toMatch(/only the translation/i);
   });
 
+  it("asks for JSON with word-level pinyin that never changes the translation", () => {
+    const sys = system(base);
+    expect(sys).toContain("json");
+    expect(sys).toContain('"segments"');
+    expect(sys).toMatch(/tone marks/i);
+    expect(sys).toMatch(/neutral tone/i);
+    expect(sys).toMatch(/third-tone/i);
+    for (const c of ["得", "长", "空", "还", "了", "行", "觉", "便", "只", "重", "一", "不"])
+      expect(sys).toContain(c);
+    expect(sys).toMatch(/never change/i);
+  });
+
   it("gives variety-specific guidance", () => {
     const mainland = system({ ...base, targetVariety: "mainland" });
     const sgmy = system({ ...base, targetVariety: "sg-my" });

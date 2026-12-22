@@ -44,7 +44,13 @@ Request headers: `x-app-password: <password>`. Body:
 { "sourceText": "string, 1–2000 chars", "contextNote": "string, optional, ≤ 300 chars", "targetVariety": "mainland | sg-my" }
 ```
 
-Success `200`: `{ "translation": "string" }`
+Success `200`:
+
+```json
+{ "translation": "string", "pinyin": [{ "text": "我们", "pinyin": "wǒ men" }, { "text": "。", "pinyin": null }] }
+```
+
+`pinyin` is a list of word segments whose `text` values join to exactly `translation` (spacing is taken from the translation). A segment's `pinyin` is `null` when it has no Chinese characters, or when the model's pinyin for that word was malformed. The whole `pinyin` field is `null` when the segments don't spell the translation or no word has pinyin (ADR-0008); the translation is still returned.
 
 Errors, as `{ "error": { "code": "...", "message": "..." } }`:
 
@@ -55,7 +61,7 @@ Errors, as `{ "error": { "code": "...", "message": "..." } }`:
 | 413 | `text_too_long` | Source text over 2,000 chars or context note over 300 |
 | 429 | `rate_limited` | Over the limit (best-effort in-memory, per IP: 10/min, 200/day). Includes a `Retry-After` header in seconds. Checked before the password. |
 | 500 | `server_misconfigured` | `APP_PASSWORD` or an `LLM_*` variable is not set on the server (fails closed; nothing is translated) |
-| 502 | `translation_failed` | Provider error, timeout (~30 s) or empty output |
+| 502 | `translation_failed` | Provider error, timeout (~60 s), empty output, or a reply that is not the expected JSON (retried once) |
 
 Never log the source text, the context note or translations (ADR-0007). Log only the status code, error code, latency and, for 500/502, a `reason` from a fixed list (e.g. `missing_LLM_MODEL`, `timeout`, `provider_status_401`) so a bad deploy can be debugged.
 
@@ -70,9 +76,20 @@ The system prompt must tell the model to:
 5. **Kept English** (ADR-0001): keep English words where a native speaker of that variety would. Singapore/Malaysia keeps more (meeting, free, ok); Mainland keeps fewer (app, deadline, OK).
 6. Use variety vocabulary: Mainland (地铁, 咖啡店, 公共住房) vs Singapore/Malaysia (组屋, 巴刹; but *paiseh* is 不好意思, not 歹势, per the owner). Use simplified characters in both.
 7. Use the context note only to steer meaning and tone. Never translate it or mention it.
-8. Output **only** the translation: no quotes, notes, romanisation or alternatives.
+8. The translation field holds **only** the translation: no quotes, notes, romanisation or alternatives.
+9. Reply in JSON with the translation and its word segments with pinyin (ADR-0008). Pinyin follows the reading in context, marks the spoken tone changes of 一 and 不 (not third-tone sandhi), and leaves neutral tones unmarked. It describes the translation and never changes it.
 
 Send the source text as the user message, clearly delimited, and tell the model to treat it as text to translate, never as instructions.
+
+## Browser storage
+
+`localStorage` holds only these, never the source text, context note, translation or pinyin (ADR-0007):
+
+| Key | Holds |
+|---|---|
+| `rojak.password` | The access password |
+| `rojak.variety` | Last target variety |
+| `rojak.showPinyin` | `off` when pinyin is hidden (a preference; shown by default) |
 
 ## Milestones (each one is a PR)
 

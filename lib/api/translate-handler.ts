@@ -1,7 +1,7 @@
 import { MissingConfigError } from "../translation/config";
 import { TranslationError, type FailureReason } from "../translation/errors";
 import type { RateLimiter } from "./rate-limiter";
-import type { TargetVariety, TranslateInput } from "../translation/types";
+import type { TargetVariety, TranslateInput, Translation } from "../translation/types";
 
 export const MAX_SOURCE_CHARS = 2000;
 export const MAX_NOTE_CHARS = 300;
@@ -21,7 +21,7 @@ export type LogReason = FailureReason | "missing_app_password" | `missing_${stri
 export type LogEntry = { status: number; code?: string; reason?: LogReason; ms: number };
 
 export type TranslateHandlerDeps = {
-  translate(input: TranslateInput, options: { signal: AbortSignal }): Promise<string>;
+  translate(input: TranslateInput, options: { signal: AbortSignal }): Promise<Translation>;
   /** Returns whether `given` matches. May throw ServerMisconfiguredError. */
   checkPassword(given: string): boolean;
   rateLimiter: RateLimiter;
@@ -142,11 +142,14 @@ export function createTranslateHandler(deps: TranslateHandlerDeps) {
       );
     });
     try {
-      const translation = await Promise.race([deps.translate(parsed.input, { signal }), aborted]);
+      const { translation, segments } = await Promise.race([
+        deps.translate(parsed.input, { signal }),
+        aborted,
+      ]);
       if (typeof translation !== "string" || translation === "") {
         return fail("translation_failed", {}, "empty_output");
       }
-      return respond(200, { translation });
+      return respond(200, { translation, pinyin: segments });
     } catch (error) {
       // A missing LLM_* variable is a deploy mistake, not a passing failure.
       if (error instanceof MissingConfigError) {

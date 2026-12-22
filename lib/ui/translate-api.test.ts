@@ -23,12 +23,17 @@ const base = {
 
 describe("requestTranslation", () => {
   it("POSTs the body with the password header and returns the translation", async () => {
-    const fetchMock = stub(json({ translation: "你吃了吗？" }));
+    const pinyin = [
+      { text: "你", pinyin: "nǐ" },
+      { text: "吃了吗", pinyin: "chī le ma" },
+      { text: "？", pinyin: null },
+    ];
+    const fetchMock = stub(json({ translation: "你吃了吗？", pinyin }));
     const outcome = await requestTranslation(
       { ...base, contextNote: "texting a friend" },
       fetchMock as unknown as typeof fetch,
     );
-    expect(outcome).toEqual({ ok: true, translation: "你吃了吗？" });
+    expect(outcome).toEqual({ ok: true, translation: "你吃了吗？", pinyin });
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/translate");
@@ -41,6 +46,20 @@ describe("requestTranslation", () => {
       contextNote: "texting a friend",
       targetVariety: "mainland",
     });
+  });
+
+  it.each([
+    ["null", null],
+    ["absent", undefined],
+    ["not a list", "hǎo"],
+    ["a bad segment", [{ text: "好" }]],
+    ["words that don't spell the translation", [{ text: "坏", pinyin: "huài" }]],
+  ])("returns pinyin null when it is %s", async (_name, pinyin) => {
+    const outcome = await requestTranslation(
+      base,
+      stub(json({ translation: "好", pinyin })) as unknown as typeof fetch,
+    );
+    expect(outcome).toEqual({ ok: true, translation: "好", pinyin: null });
   });
 
   it("omits a blank context note", async () => {

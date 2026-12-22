@@ -10,8 +10,9 @@ import { join } from "node:path";
 import { createChatClientFromEnv, MissingConfigError } from "../lib/translation/config";
 import { parseExamples, runChecks } from "../lib/translation/examples";
 import { translate } from "../lib/translation/translate";
+import type { ChatClient } from "../lib/translation/types";
 
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 60_000;
 
 async function main() {
   let chat;
@@ -31,15 +32,39 @@ async function main() {
   );
   let passedRows = 0;
   const failedRows: number[] = [];
+  const latencies: number[] = [];
+  let pinyinValid = 0;
+
+  // Keep the last raw reply, to tell pinyin the model left out from pinyin that failed validation.
+  let lastReply = "";
+  const recording: ChatClient = {
+    async complete(messages, options) {
+      lastReply = await chat.complete(messages, options);
+      return lastReply;
+    },
+  };
 
   for (const example of examples) {
     let output = "";
     let failed: string[];
+    let pinyin: "valid" | "invalid" | "missing" = "missing";
+    let pinyinLine = "";
+    lastReply = "";
+    const started = performance.now();
     try {
-      output = await translate(
+      const { translation, segments } = await translate(
         { sourceText: example.sourceText, targetVariety: example.variety },
-        { chat, signal: AbortSignal.timeout(TIMEOUT_MS) },
+        { chat: recording, signal: AbortSignal.timeout(TIMEOUT_MS) },
       );
+      output = translation;
+      if (segments) {
+        pinyin = "valid";
+        pinyinValid++;
+        pinyinLine = segments.map((s) => s.pinyin ?? s.text.trim()).filter(Boolean).join(" ");
+      } else if (lastReply.includes('"segments"')) {
+        pinyin = "invalid";
+        pinyinLine = lastReply;
+      }
       failed = runChecks(output, example.checks)
         .filter((r) => !r.passed)
         .map((r) => r.check);
@@ -48,9 +73,12 @@ async function main() {
       failed = ["translation-error"];
     }
 
+    latencies.push(performance.now() - started);
+
     console.log(`#${example.id} [${example.variety}] ${failed.length ? "FAIL" : "ok"}`);
     console.log(`  source:    ${example.sourceText}`);
     console.log(`  output:    ${output}`);
+    console.log(`  pinyin:    [${pinyin}] ${pinyinLine}`);
     console.log(`  reference: ${example.reference}`);
     if (failed.length) console.log(`  failed:    ${failed.join(", ")}`);
     console.log();
@@ -61,6 +89,9 @@ async function main() {
 
   console.log(`Summary: ${passedRows}/${examples.length} examples passed all hard checks.`);
   if (failedRows.length) console.log(`Failing rows: ${failedRows.join(", ")}`);
+  const average = latencies.reduce((a, b) => a + b, 0) / latencies.length;
+  console.log(`Average latency: ${(average / 1000).toFixed(2)} s per request (max ${(Math.max(...latencies) / 1000).toFixed(2)} s).`);
+  console.log(`Pinyin valid: ${pinyinValid}/${examples.length}.`);
   console.log("Hard checks do not judge naturalness; compare against the references by eye.");
 }
 
