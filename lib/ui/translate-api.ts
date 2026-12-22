@@ -160,8 +160,13 @@ export async function requestBalance(
   }
 }
 
-/** US$ with enough decimals that a fraction of a cent still shows. */
+/** A balance: US$ to the cent. */
 export function formatUsd(amount: number): string {
-  const digits = amount !== 0 && Math.abs(amount) < 0.01 ? 4 : 2;
+  return `US$${amount.toFixed(2)}`;
+}
+
+/** A cost: under a dollar it shows four decimals, so US$0.0127 isn't rounded to US$0.01. */
+export function formatCost(amount: number): string {
+  const digits = amount !== 0 && Math.abs(amount) < 1 ? 4 : 2;
   return `US$${amount.toFixed(digits)}`;
 }

@@ -185,44 +185,97 @@ describe("translate: spacing differences", () => {
   });
 });
 
-describe("translate: word list left out", () => {
-  const whole = reply("好", [seg("好", "hǎo")]);
+describe("translate: pinyin pass", () => {
+  const isPinyinRequest = (messages: ChatMessage[]) => messages[0].content.startsWith("You add Hanyu Pinyin");
+  const pieceOf = (messages: ChatMessage[]) => /<chinese_text>\n([\s\S]*)\n<\/chinese_text>/.exec(messages[1].content)![1];
 
-  it("asks once more", async () => {
-    const { chat, calls } = fakeChat(reply("好"), whole);
+  /** Translation replies come from `translationReply`; pinyin requests from `pinyinFor`. */
+  function routedChat(translationReply: string, pinyinFor: (piece: string) => string | Error) {
+    const calls = { translation: 0, pinyin: [] as string[] };
+    const chat: ChatClient = {
+      async complete(messages) {
+        if (!isPinyinRequest(messages)) {
+          calls.translation++;
+          return translationReply;
+        }
+        const piece = pieceOf(messages);
+        calls.pinyin.push(piece);
+        const out = pinyinFor(piece);
+        if (out instanceof Error) throw out;
+        return out;
+      },
+    };
+    return { chat, calls };
+  }
+  const pinyinReply = (segments: Segment[]) => JSON.stringify({ segments });
+
+  it("is not used when the word list is valid", async () => {
+    const { chat, calls } = routedChat(reply("好", [seg("好", "hǎo")]), () => new Error("unused"));
     expect((await translate(input, { chat })).segments).toEqual([seg("好", "hǎo")]);
-    expect(calls).toHaveLength(2);
+    expect(calls.pinyin).toEqual([]);
   });
 
-  it("returns the translation without pinyin when it is left out twice", async () => {
-    const { chat, calls } = fakeChat(reply("好"));
+  it("gets pinyin per paragraph when the word list is left out, without redoing the translation", async () => {
+    const readings: Record<string, Segment[]> = {
+      "你好。": [seg("你好", "nǐ hǎo"), seg("。")],
+      "再见。": [seg("再见", "zài jiàn"), seg("。")],
+    };
+    const { chat, calls } = routedChat(reply("你好。\n\n再见。"), (piece) => pinyinReply(readings[piece]));
+    const result = await translate(input, { chat });
+    expect(result.translation).toBe("你好。\n\n再见。");
+    expect(result.segments).toEqual([seg("你好", "nǐ hǎo"), seg("。"), seg("\n\n"), seg("再见", "zài jiàn"), seg("。")]);
+    expect(calls.translation).toBe(1);
+    expect(calls.pinyin.sort()).toEqual(["你好。", "再见。"]);
+  });
+
+  it("is used when the word list is present but doesn't match", async () => {
+    const { chat, calls } = routedChat(reply("好", [seg("坏", "huài")]), () => pinyinReply([seg("好", "hǎo")]));
+    expect((await translate(input, { chat })).segments).toEqual([seg("好", "hǎo")]);
+    expect(calls.pinyin).toEqual(["好"]);
+  });
+
+  it("shows a failed paragraph without pinyin and keeps the rest", async () => {
+    const { chat } = routedChat(reply("你好。\n再见。"), (piece) =>
+      piece === "你好。" ? pinyinReply([seg("你好", "nǐ hǎo"), seg("。")]) : new Error("down"),
+    );
+    expect((await translate(input, { chat })).segments).toEqual([seg("你好", "nǐ hǎo"), seg("。"), seg("\n"), seg("再见。")]);
+  });
+
+  it("asks once more for a paragraph whose pinyin failed", async () => {
+    let tries = 0;
+    const { chat, calls } = routedChat(reply("好"), () => (tries++ === 0 ? "not json" : pinyinReply([seg("好", "hǎo")])));
+    expect((await translate(input, { chat })).segments).toEqual([seg("好", "hǎo")]);
+    expect(calls.pinyin).toEqual(["好", "好"]);
+  });
+
+  it("returns the translation without pinyin when every paragraph fails", async () => {
+    const { chat } = routedChat(reply("好"), () => "not json");
     expect(await translate(input, { chat })).toEqual({ translation: "好", segments: null });
-    expect(calls).toHaveLength(2);
   });
 
-  it.each([["   "], [reply("")]])(
-    "keeps the first translation when the second reply is unusable: %j",
-    async (second) => {
-      const { chat } = fakeChat(reply("好"), second);
-      expect(await translate(input, { chat })).toEqual({ translation: "好", segments: null });
-    },
-  );
+  it("skips paragraphs with no Chinese", async () => {
+    const { chat, calls } = routedChat(reply("OK\n好"), () => pinyinReply([seg("好", "hǎo")]));
+    expect((await translate(input, { chat })).segments).toEqual([seg("OK"), seg("\n"), seg("好", "hǎo")]);
+    expect(calls.pinyin).toEqual(["好"]);
+  });
 
-  it("keeps the first translation when the second call fails", async () => {
-    let calls = 0;
+  it("counts the pinyin requests' usage too", async () => {
+    const chat: ChatClient = {
+      async complete(messages, options) {
+        options?.onUsage?.({ inputCacheHit: 0, inputCacheMiss: 10, output: 5 });
+        return isPinyinRequest(messages) ? pinyinReply([seg("好", "hǎo")]) : reply("好");
+      },
+    };
+    expect((await translate(input, { chat })).usage).toEqual({ inputCacheHit: 0, inputCacheMiss: 20, output: 10 });
+  });
+
+  it("still fails when the translation call itself fails", async () => {
     const chat: ChatClient = {
       async complete() {
-        if (calls++ === 0) return reply("好");
         throw new TranslationError("down", "provider_unreachable");
       },
     };
-    expect(await translate(input, { chat })).toEqual({ translation: "好", segments: null });
-  });
-
-  it("does not ask again when the word list is present but wrong", async () => {
-    const { chat, calls } = fakeChat(reply("好", [seg("坏", "huài")]), whole);
-    expect((await translate(input, { chat })).segments).toBeNull();
-    expect(calls).toHaveLength(1);
+    await expect(translate(input, { chat })).rejects.toMatchObject({ reason: "provider_unreachable" });
   });
 });
 

@@ -40,6 +40,7 @@ import {
 } from "../lib/ui/storage";
 import {
   countChars,
+  formatCost,
   formatUsd,
   MAX_NOTE_CHARS,
   MAX_SOURCE_CHARS,
@@ -174,7 +175,7 @@ function SpendPill({
           <h2 className="spend-title">Spent on this device</h2>
           <div className="spend-device">
             <p>
-              <span className="spend-amount">{formatUsd(spent?.usd ?? 0)}</span>
+              <span className="spend-amount">{formatCost(spent?.usd ?? 0)}</span>
               {spent ? (
                 <span className="spend-since">since {SINCE_FORMAT.format(new Date(spent.since))}</span>
               ) : null}
@@ -600,7 +601,7 @@ function App() {
         {result ? (
           <div className="pane-foot">
             {result.costUsd !== null ? (
-              <span className="cost">This translation: {formatUsd(result.costUsd)}</span>
+              <span className="cost">This translation: {formatCost(result.costUsd)}</span>
             ) : null}
             <span role="status" className="status">
               {copyState === "copied"

@@ -1,5 +1,6 @@
 import { TranslationError } from "./errors";
 import { buildPrompt } from "./prompt";
+import { addPinyin } from "./pinyin-pass";
 import { validateSegments } from "./segments";
 import type { ChatClient, TranslateInput, Translation, Usage } from "./types";
 
@@ -10,10 +11,7 @@ const QUOTE_PAIRS: [string, string][] = [
   ["「", "」"],
   ["『", "』"],
 ];
-/**
- * One retry: JSON mode occasionally returns blank content, and on long text the
- * model sometimes leaves the segments out (ADR-0008).
- */
+/** One retry: JSON mode occasionally returns blank content (ADR-0008). */
 const ATTEMPTS = 2;
 
 function stripQuotes(raw: string): string {
@@ -62,29 +60,20 @@ export async function translate(
     };
   };
   const withUsage = (t: Translation): Translation => (usage ? { ...t, usage } : t);
-  // A translation that came without segments, kept in case the retry goes worse.
-  let fallback: Translation | undefined;
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    let raw: string;
-    try {
-      raw = await deps.chat.complete(messages, { signal: deps.signal, onUsage });
-    } catch (error) {
-      if (fallback) return withUsage(fallback);
-      throw error;
-    }
+    const raw = await deps.chat.complete(messages, { signal: deps.signal, onUsage });
     const reply = parseReply(raw);
     if (!reply) continue;
     const translation = stripQuotes(reply.translation);
     if (!translation) {
-      if (fallback) return withUsage(fallback);
       throw new TranslationError("The model returned an empty translation.", "empty_output");
     }
-    if (!Array.isArray(reply.segments)) {
-      fallback = { translation, segments: null };
-      continue;
-    }
-    return withUsage({ translation, segments: validateSegments(translation, reply.segments) });
+    // A missing or broken word list (the norm on long text) gets a second
+    // chance paragraph by paragraph, instead of redoing the whole translation.
+    const segments =
+      validateSegments(translation, reply.segments) ??
+      (await addPinyin(translation, { chat: deps.chat, signal: deps.signal, onUsage }));
+    return withUsage({ translation, segments });
   }
-  if (fallback) return withUsage(fallback);
   throw new TranslationError("The model did not return the expected JSON.", "bad_response");
 }

@@ -52,7 +52,7 @@ Success `200`:
 
 `costUsd` is the provider cost of this request in US$, retries included, from the reported token usage and the model's prices (ADR-0009); `null` when the provider reports no usage or the model's prices are unknown.
 
-`pinyin` is a list of word segments whose `text` values join to exactly `translation` (spacing is taken from the translation). A segment's `pinyin` is `null` when it has no Chinese characters, or when the model's pinyin for that word was malformed. The whole `pinyin` field is `null` when the segments don't spell the translation or no word has pinyin (ADR-0008); the translation is still returned.
+`pinyin` is a list of word segments whose `text` values join to exactly `translation` (spacing is taken from the translation). A segment's `pinyin` is `null` when it has no Chinese characters, or when the model's pinyin for that word was malformed. When the translation's own word list is unusable (the norm on long text), the server gets pinyin paragraph by paragraph in a second step; a paragraph that still fails has `pinyin: null`. The whole `pinyin` field is `null` only when no word ends up with pinyin (ADR-0008); the translation is still returned.
 
 Errors, as `{ "error": { "code": "...", "message": "..." } }`:
 
