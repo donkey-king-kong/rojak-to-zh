@@ -1,6 +1,6 @@
 # 7. Stateless: no translation history in v1
 
-Status: accepted (2026-12-21)
+Status: accepted (2026-12-21), amended by ADR-0010 (browser-only recent translations)
 
 ## Context
 

@@ -99,7 +99,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 
 ## Browser storage
 
-`localStorage` holds only these, never the source text, context note, translation or pinyin (ADR-0007, 0009):
+`localStorage` holds only these (ADR-0007, 0009, 0010):
 
 | Key | Holds |
 |---|---|
@@ -108,6 +108,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 | `rojak.showPinyin` | `off` when pinyin is hidden (a preference; shown by default) |
 | `rojak.theme` | `light` or `dark` once the theme toggle is used (a preference; follows the device setting until then) |
 | `rojak.spent` | `{ "usd": number, "since": "YYYY-MM-DD" }`: US$ spent on translations from this device, until reset |
+| `rojak.history` | The 30 most recent translations with their source text, context note, variety, pinyin and cost, until deleted |
 
 ## Milestones (each one is a PR)
 
@@ -125,6 +126,8 @@ Send the source text as the user message, clearly delimited, and tell the model 
 ## Out of scope for v1
 
 Accounts, history, user word lists, formality switch, alternatives or notes, traditional characters, other front ends (extension, mobile, bot), and a shared rate-limit store.
+
+Added after v1: recent translations, in the browser only (ADR-0010).
 
 ## Owner checklist (manual, not code)
 
