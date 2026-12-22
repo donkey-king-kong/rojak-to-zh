@@ -610,3 +610,27 @@ describe("your words", () => {
     expect(window.localStorage.getItem("rojak.words")).toBeNull();
   });
 });
+
+describe("tone", () => {
+  beforeEach(unlocked);
+  const checked = (name: string) => (screen.getByRole("radio", { name }) as HTMLInputElement).checked;
+  const sent = (call: number) => JSON.parse(fetchMock.mock.calls[call][1]!.body as string);
+
+  it("matches the text by default, sends a choice, and reopens with it", async () => {
+    render(<Translator />);
+    expect(checked("Match text")).toBe(true);
+    setSource("Can help or not?");
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("能打包吗？", { selector: ".result" });
+    expect(sent(0)).not.toHaveProperty("formality");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Polite" }));
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("能打包吗？", { selector: ".result" });
+    expect(sent(1).formality).toBe("polite");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Casual" }));
+    fireEvent.click(screen.getByRole("button", { name: /Polite$/ }));
+    expect(checked("Polite")).toBe(true);
+  });
+});

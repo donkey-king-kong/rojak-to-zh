@@ -73,3 +73,11 @@ describe("history", () => {
     expect(formatWhen(new Date(2025, 11, 3).getTime(), now)).toBe("3 Dec 2025");
   });
 });
+
+describe("history formality", () => {
+  it("keeps the register, and treats another register as another request", () => {
+    addHistory(entry("one"));
+    addHistory({ ...entry("one"), formality: "polite" });
+    expect(loadHistory().map((e) => e.formality)).toEqual(["polite", undefined]);
+  });
+});

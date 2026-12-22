@@ -3,7 +3,7 @@ import { TranslationError, type FailureReason } from "../translation/errors";
 import { LONG_SOURCE_CHARS } from "../translation/prompt";
 import { parseWords } from "../translation/words";
 import type { RateLimiter } from "./rate-limiter";
-import type { TargetVariety, TranslateInput, Translation, Usage } from "../translation/types";
+import { isFormality, type TargetVariety, type TranslateInput, type Translation, type Usage } from "../translation/types";
 
 export const MAX_SOURCE_CHARS = 4000;
 export const MAX_NOTE_CHARS = 300;
@@ -60,12 +60,13 @@ function parseBody(body: unknown): Parsed {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return { ok: false, code: "invalid_input" };
   }
-  const { sourceText, contextNote, targetVariety, ...rest } = body as Record<string, unknown>;
+  const { sourceText, contextNote, targetVariety, formality, ...rest } = body as Record<string, unknown>;
   if (
     typeof sourceText !== "string" ||
     sourceText.trim() === "" ||
     !VARIETIES.includes(targetVariety as TargetVariety) ||
-    (contextNote !== undefined && typeof contextNote !== "string")
+    (contextNote !== undefined && typeof contextNote !== "string") ||
+    (formality !== undefined && !isFormality(formality))
   ) {
     return { ok: false, code: "invalid_input" };
   }
@@ -83,6 +84,7 @@ function parseBody(body: unknown): Parsed {
       sourceText,
       ...(note !== undefined && { contextNote: note }),
       targetVariety: targetVariety as TargetVariety,
+      ...(isFormality(formality) && { formality }),
       ...(keepWords.length > 0 && { keepWords }),
       ...(translateWords.length > 0 && { translateWords }),
     },

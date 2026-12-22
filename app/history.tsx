@@ -74,6 +74,7 @@ export function History({
               <span className="history-source">{entry.sourceText}</span>
               <span className="history-meta">
                 {formatWhen(entry.at)} · {varietyLabel(entry.variety)}
+                {entry.formality ? ` · ${entry.formality === "polite" ? "Polite" : "Casual"}` : ""}
               </span>
             </button>
             <button

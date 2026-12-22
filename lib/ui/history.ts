@@ -1,5 +1,5 @@
 import { validateSegments } from "../translation/segments";
-import type { Segment, TargetVariety } from "../translation/types";
+import { isFormality, type Formality, type Segment, type TargetVariety } from "../translation/types";
 
 // ADR-0010: recent translations stay in this browser only, never on the server.
 const HISTORY_KEY = "rojak.history";
@@ -12,6 +12,8 @@ export type HistoryEntry = {
   sourceText: string;
   contextNote: string;
   variety: TargetVariety;
+  /** Absent when the tone matched the source text. */
+  formality?: Formality;
   text: string;
   pinyin: Segment[] | null;
   costUsd: number | null;
@@ -36,6 +38,7 @@ function parseEntry(value: unknown): HistoryEntry | null {
     sourceText: v.sourceText,
     contextNote: v.contextNote,
     variety: v.variety,
+    ...(isFormality(v.formality) && { formality: v.formality }),
     text: v.text,
     pinyin: validateSegments(v.text, v.pinyin),
     costUsd: typeof v.costUsd === "number" && Number.isFinite(v.costUsd) ? v.costUsd : null,
@@ -74,7 +77,10 @@ function save(entries: HistoryEntry[]): HistoryEntry[] {
 }
 
 const sameRequest = (a: Omit<HistoryEntry, "id">, b: HistoryEntry) =>
-  a.sourceText === b.sourceText && a.contextNote === b.contextNote && a.variety === b.variety;
+  a.sourceText === b.sourceText &&
+  a.contextNote === b.contextNote &&
+  a.variety === b.variety &&
+  a.formality === b.formality;
 
 /** Adds a translation at the top. Repeating a request replaces its earlier entry. */
 export function addHistory(entry: Omit<HistoryEntry, "id">): HistoryEntry[] {

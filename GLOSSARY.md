@@ -23,7 +23,7 @@ Domain terms for rojak-to-zh. Use these words in code, tickets and docs; avoid t
   _Avoid_: "untranslated word" (that implies a mistake).
 - **Word lists**: the owner's own English words, each marked "keep in English" or "always translate". They override the translator's choice (ADR-0011). Shown in the app as "Your words".
 - **Pinyin**: Hanyu Pinyin with tone marks, shown above Chinese characters only. Kept English, digits and punctuation get none.
-- **Tone match**: the translation keeps the register of the source text. Casual chat stays casual (*"Wah shiok lah"* → 哇，爽啊！), polite email stays polite. v1 has no formality setting; the result is the translation only (plus a copy button), with no notes or alternatives.
+- **Tone match**: the translation keeps the register of the source text. Casual chat stays casual (*"Wah shiok lah"* → 哇，爽啊！), polite email stays polite. The owner can override it per message with **Tone**: Match text (default), Casual or Polite (ADR-0012). The result is the translation only (plus a copy button), with no notes or alternatives.
 
 ## Quality
 
