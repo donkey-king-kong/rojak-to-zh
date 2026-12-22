@@ -104,6 +104,17 @@ describe("password gate", () => {
     );
   });
 
+  it("says a password is wrong right after unlocking, before any translation", async () => {
+    balanceMock.mockResolvedValue(jsonResponse({ error: { code: "wrong_password" } }, 401));
+    const user = userEvent.setup();
+    render(<Translator />);
+    await user.type(screen.getByLabelText(/password/i), "wrong");
+    await user.click(screen.getByRole("button", { name: /unlock/i }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/password isn't right/i);
+    expect(screen.getByLabelText(/password/i)).toBeTruthy();
+    expect(window.localStorage.getItem(PASSWORD_KEY)).toBeNull();
+  });
+
   it("stores the source text only in the recent translations", async () => {
     unlocked();
     const user = userEvent.setup();
