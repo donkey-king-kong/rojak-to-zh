@@ -462,7 +462,7 @@ describe("spending", () => {
 });
 
 describe("long text", () => {
-  it("shows the Chinese at once, then adds the pinyin and its cost when it arrives", async () => {
+  it("holds the Chinese until its pinyin arrives, then shows both with the total cost", async () => {
     unlocked();
     const user = userEvent.setup();
     let deliver!: (r: Response) => void;
@@ -475,16 +475,16 @@ describe("long text", () => {
     setSource("hello");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
 
-    expect(await screen.findByText("Adding pinyin…")).toBeTruthy();
-    expect(screen.getByText("你好")).toBeTruthy();
-    expect(screen.getByText("This translation: US$0.0100")).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/pinyin"))).toBe(true));
     const [, init] = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/pinyin"))!;
     expect(JSON.parse(init!.body as string)).toEqual({ text: "你好" });
+    expect(screen.getByLabelText("Translating")).toBeTruthy();
+    expect(container.textContent).not.toContain("你好");
 
     deliver(jsonResponse({ pinyin: [{ text: "你好", pinyin: "nǐ hǎo" }], costUsd: 0.002 }));
     expect(await screen.findByText("This translation: US$0.0120")).toBeTruthy();
     expect([...container.querySelectorAll("rt")].map((rt) => rt.textContent)).toEqual(["nǐ", "hǎo"]);
-    expect(screen.queryByText("Adding pinyin…")).toBeNull();
+    expect(screen.queryByLabelText("Translating")).toBeNull();
     expect(JSON.parse(window.localStorage.getItem("rojak.spent") ?? "null").usd).toBeCloseTo(0.012, 10);
   });
 

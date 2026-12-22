@@ -853,17 +853,6 @@ kbd {
   }
 }
 
-/* Long text: the Chinese is shown while the pinyin is still on its way. */
-.pinyin-pending {
-  animation: pending 1.4s ease-in-out infinite;
-}
-
-@keyframes pending {
-  50% {
-    opacity: 0.45;
-  }
-}
-
 /* ---------- Desktop: side by side ---------- */
 
 @media (min-width: 56rem) {
@@ -877,7 +866,8 @@ kbd {
   }
 
   .workspace {
-    grid-template-columns: 1fr 1fr;
+    /* minmax(0, …): pinyin widens the result's content, never its column. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "toolbar toolbar"
       "source result";
