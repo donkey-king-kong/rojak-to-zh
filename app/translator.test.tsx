@@ -1,0 +1,264 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Translator } from "./translator";
+
+const PASSWORD_KEY = "rojak.password";
+const VARIETY_KEY = "rojak.variety";
+
+function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  window.localStorage.clear();
+  fetchMock = vi.fn(async () => jsonResponse({ translation: "能打包吗？" }));
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function unlocked() {
+  window.localStorage.setItem(PASSWORD_KEY, "pw");
+}
+
+function setSource(text: string) {
+  fireEvent.change(screen.getByLabelText(/source text/i), { target: { value: text } });
+}
+
+describe("password gate", () => {
+  it("shows only the gate when no password is stored", () => {
+    render(<Translator />);
+    expect(screen.getByLabelText(/password/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /unlock/i })).toBeTruthy();
+    expect(screen.queryByLabelText(/source text/i)).toBeNull();
+  });
+
+  it("stores the password on unlock and sends it with the first translation", async () => {
+    const user = userEvent.setup();
+    render(<Translator />);
+    await user.type(screen.getByLabelText(/password/i), "open-sesame");
+    await user.click(screen.getByRole("button", { name: /unlock/i }));
+    expect(window.localStorage.getItem(PASSWORD_KEY)).toBe("open-sesame");
+
+    await user.type(screen.getByLabelText(/source text/i), "Can tapau or not?");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("能打包吗？");
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/translate");
+    expect((init.headers as Record<string, string>)["x-app-password"]).toBe("open-sesame");
+  });
+
+  it("on a 401 clears the password, shows the gate with the message and keeps the text", async () => {
+    unlocked();
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        { error: { code: "wrong_password", message: "That password isn't right. Please try again." } },
+        401,
+      ),
+    );
+    const user = userEvent.setup();
+    render(<Translator />);
+    setSource("Can tapau or not?");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+
+    await screen.findByLabelText(/password/i);
+    expect(window.localStorage.getItem(PASSWORD_KEY)).toBeNull();
+    expect(screen.getByText(/password isn't right/i)).toBeTruthy();
+
+    // Unlock again: the source text is still there.
+    await user.type(screen.getByLabelText(/password/i), "second-try");
+    await user.click(screen.getByRole("button", { name: /unlock/i }));
+    expect((screen.getByLabelText(/source text/i) as HTMLTextAreaElement).value).toBe(
+      "Can tapau or not?",
+    );
+  });
+
+  it("never stores the source text", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    render(<Translator />);
+    setSource("private words");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("能打包吗？");
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain("private words");
+  });
+});
+
+describe("target variety", () => {
+  it("defaults to Mainland", () => {
+    unlocked();
+    render(<Translator />);
+    expect((screen.getByRole("radio", { name: /mainland/i }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("remembers the last choice and sends it", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    const first = render(<Translator />);
+    await user.click(screen.getByRole("radio", { name: /singapore\/malaysia/i }));
+    expect(window.localStorage.getItem(VARIETY_KEY)).toBe("sg-my");
+    first.unmount();
+
+    render(<Translator />);
+    expect(
+      (screen.getByRole("radio", { name: /singapore\/malaysia/i }) as HTMLInputElement).checked,
+    ).toBe(true);
+
+    setSource("Got meeting at 3.");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("能打包吗？");
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(init.body as string).targetVariety).toBe("sg-my");
+  });
+});
+
+describe("limits", () => {
+  it("blocks submit over 2,000 characters and says so", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    render(<Translator />);
+    setSource("a".repeat(2001));
+    const button = screen.getByRole("button", { name: /^translate$/i }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(screen.getAllByText(/1 over/i).length).toBeGreaterThan(0);
+    await user.click(button);
+    fireEvent.keyDown(screen.getByLabelText(/source text/i), { key: "Enter", ctrlKey: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    setSource("a".repeat(2000));
+    expect(button.disabled).toBe(false);
+  });
+
+  it("counts code points like the server", () => {
+    unlocked();
+    render(<Translator />);
+    setSource("😀".repeat(2000));
+    expect((screen.getByRole("button", { name: /^translate$/i }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("blocks submit when the context note is over 300 characters", () => {
+    unlocked();
+    render(<Translator />);
+    setSource("Hello");
+    fireEvent.change(screen.getByLabelText(/context note/i), { target: { value: "n".repeat(301) } });
+    expect((screen.getByRole("button", { name: /^translate$/i }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("submitting", () => {
+  it("submits with Ctrl+Enter or Cmd+Enter from the text box", async () => {
+    unlocked();
+    render(<Translator />);
+    setSource("Can or not?");
+    fireEvent.keyDown(screen.getByLabelText(/source text/i), { key: "Enter", ctrlKey: true });
+    await screen.findByText("能打包吗？");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(screen.getByLabelText(/source text/i), { key: "Enter", metaKey: true });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it("disables the button and shows a loading state while translating", async () => {
+    unlocked();
+    let resolve!: (r: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((r) => (resolve = r)));
+    render(<Translator />);
+    setSource("Can or not?");
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    const busy = (await screen.findByRole("button", { name: /translating/i })) as HTMLButtonElement;
+    expect(busy.disabled).toBe(true);
+    resolve(jsonResponse({ translation: "好" }));
+    await screen.findByText("好");
+    expect((screen.getByRole("button", { name: /^translate$/i }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe("result", () => {
+  it("marks the translation as simplified Chinese", async () => {
+    unlocked();
+    render(<Translator />);
+    setSource("Can tapau or not?");
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    const result = await screen.findByText("能打包吗？");
+    expect(result.closest("[lang]")?.getAttribute("lang")).toBe("zh-Hans");
+  });
+
+  it("copies the translation and confirms it", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    // After setup(): user-event installs its own clipboard stub there.
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<Translator />);
+    setSource("Can tapau or not?");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("能打包吗？");
+    await user.click(screen.getByRole("button", { name: /copy/i }));
+    expect(writeText).toHaveBeenCalledWith("能打包吗？");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/copied/i));
+  });
+
+  it("falls back to execCommand when the clipboard API is unavailable", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    const exec = vi.fn(() => true);
+    Object.defineProperty(document, "execCommand", { value: exec, configurable: true });
+    render(<Translator />);
+    setSource("Can tapau or not?");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("能打包吗？");
+    await user.click(screen.getByRole("button", { name: /copy/i }));
+    expect(exec).toHaveBeenCalledWith("copy");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/copied/i));
+  });
+});
+
+describe("errors", () => {
+  async function failWith(response: Response | Error) {
+    unlocked();
+    if (response instanceof Error) fetchMock.mockRejectedValueOnce(response);
+    else fetchMock.mockResolvedValueOnce(response);
+    render(<Translator />);
+    setSource("Hello");
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    return screen.findByRole("alert");
+  }
+
+  it("shows the rate limit with the wait time", async () => {
+    const alert = await failWith(
+      jsonResponse({ error: { code: "rate_limited", message: "Too many requests. Please wait a moment and try again." } }, 429, {
+        "Retry-After": "37",
+      }),
+    );
+    expect(alert.textContent).toMatch(/too many requests/i);
+    expect(alert.textContent).toMatch(/try again in 37 s/i);
+  });
+
+  it.each([
+    ["translation_failed", 502, "The translation didn't work. Please try again."],
+    ["text_too_long", 413, "That text is too long. Please shorten it and try again."],
+    ["invalid_input", 400, "Please enter some text and choose a target variety."],
+    ["server_misconfigured", 500, "The server isn't set up correctly. Please tell the site owner."],
+  ])("shows the server's message for %s inline, keeping the text", async (code, status, message) => {
+    const alert = await failWith(jsonResponse({ error: { code, message } }, status));
+    expect(alert.textContent).toContain(message);
+    expect((screen.getByLabelText(/source text/i) as HTMLTextAreaElement).value).toBe("Hello");
+  });
+
+  it("shows a network message when fetch throws", async () => {
+    const alert = await failWith(new TypeError("Failed to fetch"));
+    expect(alert.textContent).toMatch(/can't reach the server/i);
+  });
+});
