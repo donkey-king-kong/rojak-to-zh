@@ -14,10 +14,12 @@ The code validates the segments: joined in order they must spell the translation
 
 **Pinyin pass (2026-12-22, when the limit rose to 4,000 characters).** On long text the word list is almost always unusable: the model stops it about two-thirds of the way through and drops paragraph breaks. Redoing the whole translation doesn't help, so instead the finished translation is cut into paragraphs (long ones at sentence ends, at most 400 characters each) and each piece gets its pinyin from a separate pinyin-only request, all at once (`lib/translation/pinyin-pass.ts`). A piece is asked for twice at most; a piece that still fails is shown without pinyin, and the rest keep theirs. The same pass covers a short reply whose word list is missing or doesn't match. A request never fails because the pinyin is wrong.
 
+**Long text skips the word list (2026-12-22).** Writing the word list was most of a long request's time (about 34 s for 3,900 characters), and it was thrown away anyway. So a source over 600 characters (`LONG_SOURCE_CHARS`) is translated without it: the reply is the Chinese only, marked `pinyinLater`, and the browser shows it and then asks `POST /api/pinyin` for the pinyin, which runs the pass above. Measured on 3,900 characters: Chinese after about 5 s, pinyin after about 8 s, US$0.019 in total, pinyin on 98–100% of characters.
+
 ## Consequences
 
 - Many more output tokens per request, so higher latency, growing with the length of the text.
 - The pinyin can still be wrong: validation checks alignment and counts, not readings or tones.
 - The reply must now be valid JSON. A blank or unparseable reply is retried once, then fails as `bad_response`.
-- Long texts make extra calls (one or two per paragraph, in parallel). Measured on a 3,900-character text: about 34 s and US$0.03 in total (about US$0.013 without the pass), with pinyin on about 99% of characters (none without it). Short texts with a good word list make one call and cost the same as before.
+- Long texts make extra calls: one for the Chinese, then one or two per paragraph in parallel for the pinyin, from a second endpoint behind the same password and rate limits. Short texts with a good word list make one call and cost the same as before.
 - Only the request settings and prompt are provider-specific; switching provider means checking it supports JSON mode (ADR-0006).

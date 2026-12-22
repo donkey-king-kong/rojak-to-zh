@@ -461,6 +461,48 @@ describe("spending", () => {
   });
 });
 
+describe("long text", () => {
+  it("shows the Chinese at once, then adds the pinyin and its cost when it arrives", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    let deliver!: (r: Response) => void;
+    fetchMock.mockImplementation(async (url) =>
+      String(url).includes("/api/pinyin")
+        ? new Promise<Response>((r) => (deliver = r))
+        : jsonResponse({ translation: "你好", pinyin: null, costUsd: 0.01, pinyinLater: true }),
+    );
+    const { container } = render(<Translator />);
+    setSource("hello");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+
+    expect(await screen.findByText("Adding pinyin…")).toBeTruthy();
+    expect(screen.getByText("你好")).toBeTruthy();
+    expect(screen.getByText("This translation: US$0.0100")).toBeTruthy();
+    const [, init] = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/pinyin"))!;
+    expect(JSON.parse(init!.body as string)).toEqual({ text: "你好" });
+
+    deliver(jsonResponse({ pinyin: [{ text: "你好", pinyin: "nǐ hǎo" }], costUsd: 0.002 }));
+    expect(await screen.findByText("This translation: US$0.0120")).toBeTruthy();
+    expect([...container.querySelectorAll("rt")].map((rt) => rt.textContent)).toEqual(["nǐ", "hǎo"]);
+    expect(screen.queryByText("Adding pinyin…")).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem("rojak.spent") ?? "null").usd).toBeCloseTo(0.012, 10);
+  });
+
+  it("says pinyin is unavailable when the pinyin request fails", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(async (url) =>
+      String(url).includes("/api/pinyin")
+        ? jsonResponse({ error: { code: "rate_limited" } }, 429)
+        : jsonResponse({ translation: "你好", pinyin: null, costUsd: null, pinyinLater: true }),
+    );
+    render(<Translator />);
+    setSource("hello");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    expect(await screen.findByText("Pinyin unavailable for this one.")).toBeTruthy();
+  });
+});
+
 describe("spending panel", () => {
   it("closes on Escape and on a tap outside", async () => {
     unlocked();

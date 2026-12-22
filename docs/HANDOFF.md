@@ -65,6 +65,10 @@ Errors, as `{ "error": { "code": "...", "message": "..." } }`:
 | 500 | `server_misconfigured` | `APP_PASSWORD` or an `LLM_*` variable is not set on the server (fails closed; nothing is translated) |
 | 502 | `translation_failed` | Provider error, timeout (~90 s), empty output, or a reply that is not the expected JSON (retried once) |
 
+`POST /api/pinyin` (ADR-0008)
+
+A source over 600 characters is translated without pinyin: the response has `"pinyin": null` and `"pinyinLater": true`, and the browser shows the Chinese, then sends `{ "text": "<the translation>" }` here with the same `x-app-password` header. The reply is `{ "pinyin": [...] | null, "costUsd": number | null }`, same segment rules as above; any pinyin problem is `null`, never an error. Errors: 401 `wrong_password`, 429 `rate_limited` (10/min, 200/day), 400 `invalid_input`, 413 `text_too_long` (over 6,000 characters), 500 `server_misconfigured`. Timeout 45 s.
+
 `GET /api/balance` (ADR-0009)
 
 Request headers: `x-app-password: <password>`. Reads the provider account balance with the server's key. Success `200`:

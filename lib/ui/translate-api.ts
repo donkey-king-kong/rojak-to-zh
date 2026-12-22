@@ -22,7 +22,14 @@ export type TranslateRequest = {
 };
 
 export type TranslateOutcome =
-  | { ok: true; translation: string; pinyin: Segment[] | null; costUsd: number | null }
+  | {
+      ok: true;
+      translation: string;
+      pinyin: Segment[] | null;
+      costUsd: number | null;
+      /** Long text: the pinyin is not included and comes from `requestPinyin`. */
+      pinyinLater: boolean;
+    }
   | { ok: false; code: ApiErrorCode; message: string; retryAfterSeconds?: number };
 
 const SERVER_CODES: readonly ApiErrorCode[] = [
@@ -96,13 +103,14 @@ export async function requestTranslation(
   }
 
   if (response.ok) {
-    const { translation, pinyin, costUsd } = (body ?? {}) as Record<string, unknown>;
+    const { translation, pinyin, costUsd, pinyinLater } = (body ?? {}) as Record<string, unknown>;
     if (typeof translation === "string" && translation !== "") {
       return {
         ok: true,
         translation,
         pinyin: validateSegments(translation, pinyin),
-        costUsd: typeof costUsd === "number" && Number.isFinite(costUsd) && costUsd >= 0 ? costUsd : null,
+        costUsd: validCost(costUsd),
+        pinyinLater: pinyinLater === true,
       };
     }
     return { ok: false, code: "unknown", message: FALLBACK_MESSAGES.unknown };
@@ -124,6 +132,34 @@ export async function requestTranslation(
     message,
     ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),
   };
+}
+
+const validCost = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+
+export type PinyinOutcome = { pinyin: Segment[] | null; costUsd: number | null };
+
+/**
+ * POST /api/pinyin for a long translation that came without pinyin. Never
+ * fails: any problem just means no pinyin.
+ */
+export async function requestPinyin(
+  password: string,
+  text: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<PinyinOutcome> {
+  try {
+    const response = await fetchImpl("/api/pinyin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-app-password": password },
+      body: JSON.stringify({ text }),
+    });
+    if (!response.ok) return { pinyin: null, costUsd: null };
+    const { pinyin, costUsd } = ((await response.json()) ?? {}) as Record<string, unknown>;
+    return { pinyin: validateSegments(text, pinyin), costUsd: validCost(costUsd) };
+  } catch {
+    return { pinyin: null, costUsd: null };
+  }
 }
 
 export type Balance = { currency: string; total: number; granted: number; toppedUp: number };

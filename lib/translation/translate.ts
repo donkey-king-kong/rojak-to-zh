@@ -49,8 +49,12 @@ function parseReply(raw: string): { translation: string; segments?: unknown } | 
 export async function translate(
   input: TranslateInput,
   deps: { chat: ChatClient; signal?: AbortSignal },
+  options: { withPinyin?: boolean } = {},
 ): Promise<Translation> {
-  const messages = buildPrompt(input);
+  // Without pinyin (long text): the Chinese only, much faster; the caller gets
+  // the pinyin later, paragraph by paragraph (ADR-0008).
+  const withPinyin = options.withPinyin !== false;
+  const messages = buildPrompt(input, { withPinyin });
   let usage: Usage | undefined;
   const onUsage = (u: Usage) => {
     usage = {
@@ -68,6 +72,7 @@ export async function translate(
     if (!translation) {
       throw new TranslationError("The model returned an empty translation.", "empty_output");
     }
+    if (!withPinyin) return withUsage({ translation, segments: null });
     // A missing or broken word list (the norm on long text) gets a second
     // chance paragraph by paragraph, instead of redoing the whole translation.
     const segments =
