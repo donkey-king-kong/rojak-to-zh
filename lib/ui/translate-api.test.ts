@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { requestTranslation } from "./translate-api";
+import { formatUsd, requestBalance, requestTranslation } from "./translate-api";
 
 function stub(response: Response | Error) {
   return vi.fn(async () => {
@@ -33,7 +33,7 @@ describe("requestTranslation", () => {
       { ...base, contextNote: "texting a friend" },
       fetchMock as unknown as typeof fetch,
     );
-    expect(outcome).toEqual({ ok: true, translation: "你吃了吗？", pinyin });
+    expect(outcome).toEqual({ ok: true, translation: "你吃了吗？", pinyin, costUsd: null });
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/translate");
@@ -59,7 +59,7 @@ describe("requestTranslation", () => {
       base,
       stub(json({ translation: "好", pinyin })) as unknown as typeof fetch,
     );
-    expect(outcome).toEqual({ ok: true, translation: "好", pinyin: null });
+    expect(outcome).toEqual({ ok: true, translation: "好", pinyin: null, costUsd: null });
   });
 
   it("omits a blank context note", async () => {
@@ -152,5 +152,53 @@ describe("requestTranslation", () => {
       stub(json({ nothing: true })) as unknown as typeof fetch,
     );
     expect(bad).toMatchObject({ ok: false, code: "unknown" });
+  });
+});
+
+describe("translation cost", () => {
+  it.each([
+    [0.0012, 0.0012],
+    [0, 0],
+    [-1, null],
+    ["0.1", null],
+    [undefined, null],
+  ])("reads costUsd %j as %j", async (given, expected) => {
+    const fetchMock = stub(json({ translation: "好", pinyin: null, costUsd: given }));
+    const outcome = await requestTranslation(base, fetchMock as unknown as typeof fetch);
+    expect(outcome.ok && outcome.costUsd).toBe(expected);
+  });
+});
+
+describe("requestBalance", () => {
+  const balance = { available: true, balances: [{ currency: "USD", total: 4.82, granted: 0.5, toppedUp: 4.32 }] };
+
+  it("GETs /api/balance with the password and returns the balances", async () => {
+    const fetchMock = stub(json(balance));
+    expect(await requestBalance("pw", fetchMock as unknown as typeof fetch)).toEqual({ ok: true, ...balance });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/balance");
+    expect(init.headers).toEqual({ "x-app-password": "pw" });
+  });
+
+  it.each([
+    ["a wrong password", json({}, 401), "wrong_password"],
+    ["a server error", json({}, 502), "unavailable"],
+    ["a network failure", new Error("offline"), "unavailable"],
+    ["no balances", json({ available: true, balances: [] }), "unavailable"],
+    ["a malformed balance", json({ available: true, balances: [{ currency: "USD", total: "4" }] }), "unavailable"],
+  ])("handles %s", async (_name, response, code) => {
+    const outcome = await requestBalance("pw", stub(response) as unknown as typeof fetch);
+    expect(outcome).toEqual({ ok: false, code });
+  });
+});
+
+describe("formatUsd", () => {
+  it.each([
+    [4.8231, "US$4.82"],
+    [0, "US$0.00"],
+    [0.0012, "US$0.0012"],
+    [0.01, "US$0.01"],
+  ])("%s → %s", (amount, text) => {
+    expect(formatUsd(amount)).toBe(text);
   });
 });

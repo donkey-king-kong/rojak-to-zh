@@ -1,13 +1,15 @@
 import type { TargetVariety } from "../translation/types";
 
-// ADR-0007: the only things kept in the browser are the password and three
-// preferences: the last target variety, whether pinyin is shown and the colour
-// theme. Never the source text, context note, translation or pinyin.
+// ADR-0007: the only things kept in the browser are the password, three
+// preferences (the last target variety, whether pinyin is shown, the colour
+// theme) and one number: the US$ spent on translations from this device. Never
+// the source text, context note, translation or pinyin.
 const PASSWORD_KEY = "rojak.password";
 const VARIETY_KEY = "rojak.variety";
 const SHOW_PINYIN_KEY = "rojak.showPinyin";
 /** Read before first paint by the inline script in app/layout.tsx; keep in step. */
 export const THEME_KEY = "rojak.theme";
+const SPENT_KEY = "rojak.spent";
 
 function read(key: string): string | null {
   try {
@@ -47,3 +49,27 @@ export function loadTheme(): Theme | null {
   return value === "light" || value === "dark" ? value : null;
 }
 export const saveTheme = (theme: Theme) => write(THEME_KEY, theme);
+
+/** US$ spent on translations from this device, and since when (YYYY-MM-DD). */
+export type Spent = { usd: number; since: string };
+
+export function loadSpent(): Spent | null {
+  try {
+    const value = JSON.parse(read(SPENT_KEY) ?? "null") as Partial<Spent> | null;
+    return typeof value?.usd === "number" && Number.isFinite(value.usd) && typeof value.since === "string"
+      ? { usd: value.usd, since: value.since }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Adds `usd` to the running total, starting it on `today` if there is none. */
+export function addSpent(usd: number, today: string): Spent {
+  const current = loadSpent() ?? { usd: 0, since: today };
+  const next = { usd: current.usd + usd, since: current.since };
+  write(SPENT_KEY, JSON.stringify(next));
+  return next;
+}
+
+export const resetSpent = () => write(SPENT_KEY, null);

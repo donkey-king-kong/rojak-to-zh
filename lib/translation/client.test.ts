@@ -118,3 +118,40 @@ describe("createOpenAICompatibleClient", () => {
     expect(error.message).not.toContain(TEXT);
   });
 });
+
+describe("usage reporting", () => {
+  it("reports DeepSeek's cache hit and miss tokens and output tokens", async () => {
+    const { client } = setup(
+      jsonResponse({
+        choices: [{ message: { content: "好" } }],
+        usage: { prompt_tokens: 120, prompt_cache_hit_tokens: 100, prompt_cache_miss_tokens: 20, completion_tokens: 30 },
+      }),
+    );
+    const onUsage = vi.fn();
+    await client.complete(messages, { onUsage });
+    expect(onUsage).toHaveBeenCalledWith({ inputCacheHit: 100, inputCacheMiss: 20, output: 30 });
+  });
+
+  it("counts all prompt tokens as misses when the provider doesn't split them", async () => {
+    const { client } = setup(
+      jsonResponse({ choices: [{ message: { content: "好" } }], usage: { prompt_tokens: 50, completion_tokens: 5 } }),
+    );
+    const onUsage = vi.fn();
+    await client.complete(messages, { onUsage });
+    expect(onUsage).toHaveBeenCalledWith({ inputCacheHit: 0, inputCacheMiss: 50, output: 5 });
+  });
+
+  it("reports usage even when the content is unusable, since it is still billed", async () => {
+    const { client } = setup(jsonResponse({ choices: [], usage: { prompt_tokens: 10, completion_tokens: 0 } }));
+    const onUsage = vi.fn();
+    await expect(client.complete(messages, { onUsage })).rejects.toBeInstanceOf(TranslationError);
+    expect(onUsage).toHaveBeenCalledOnce();
+  });
+
+  it("reports nothing when the response has no usage", async () => {
+    const { client } = setup(jsonResponse({ choices: [{ message: { content: "好" } }] }));
+    const onUsage = vi.fn();
+    await client.complete(messages, { onUsage });
+    expect(onUsage).not.toHaveBeenCalled();
+  });
+});

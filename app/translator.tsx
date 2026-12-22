@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { copyText } from "../lib/ui/clipboard";
 import { rubyUnits } from "../lib/ui/ruby";
@@ -19,24 +20,32 @@ import {
   Mark,
   MoonIcon,
   SunIcon,
+  WalletIcon,
 } from "./icons";
 import {
+  addSpent,
   clearPassword,
   loadPassword,
   loadShowPinyin,
+  loadSpent,
   loadTheme,
   loadVariety,
+  resetSpent,
   savePassword,
   saveShowPinyin,
   saveTheme,
   saveVariety,
+  type Spent,
   type Theme,
 } from "../lib/ui/storage";
 import {
   countChars,
+  formatUsd,
   MAX_NOTE_CHARS,
   MAX_SOURCE_CHARS,
+  requestBalance,
   requestTranslation,
+  type BalanceOutcome,
   type TranslateOutcome,
 } from "../lib/ui/translate-api";
 import type { Segment, TargetVariety } from "../lib/translation/types";
@@ -46,7 +55,7 @@ const VARIETIES: { value: TargetVariety; label: string }[] = [
   { value: "sg-my", label: "Singapore/Malaysia" },
 ];
 
-const WARN_AT = 1800;
+const WARN_AT = 3800;
 const NOTE_WARN_AT = 240;
 const COPIED_MS = 2000;
 /** Past this many characters the result switches from sign size to reading size. */
@@ -63,6 +72,11 @@ export function Translator() {
     () => true,
     () => false,
   );
+  return mounted ? <App /> : <Shell actions={null}>{null}</Shell>;
+}
+
+/** Page frame: header (mark, wordmark, actions) and main. */
+function Shell({ actions, children }: { actions: ReactNode; children: ReactNode }) {
   return (
     <div className="page">
       <header className="topbar">
@@ -72,9 +86,109 @@ export function Translator() {
             rojak<span className="brand-to">-to-</span>zh
           </span>
         </h1>
-        {mounted ? <ThemeToggle /> : null}
+        <div className="topbar-actions">{actions}</div>
       </header>
-      <main className="main">{mounted ? <App /> : null}</main>
+      <main className="main">{children}</main>
+    </div>
+  );
+}
+
+const SINCE_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/**
+ * Header balance: what is left at DeepSeek, and what this device has spent.
+ * DeepSeek has no spend-history API, so "spent" is the sum of priced requests.
+ */
+function SpendPill({
+  balance,
+  spent,
+  onReset,
+}: {
+  balance: BalanceOutcome | null;
+  spent: Spent | null;
+  onReset(): void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Closes on a tap outside or Escape, like any popover.
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const usd = balance?.ok ? (balance.balances.find((b) => b.currency === "USD") ?? balance.balances[0]) : null;
+  const money = (amount: number) => (usd && usd.currency !== "USD" ? `${usd.currency} ${amount.toFixed(2)}` : formatUsd(amount));
+  const label = balance === null ? "Balance…" : usd ? `${money(usd.total)} left` : "Balance unavailable";
+  const empty = balance?.ok && !balance.available;
+
+  return (
+    <div className="spend" ref={rootRef}>
+      <button
+        type="button"
+        className={`pill ${empty ? "pill--alert" : ""}`}
+        aria-expanded={open}
+        aria-controls="spend-panel"
+        onClick={() => setOpen(!open)}
+      >
+        <WalletIcon />
+        {label}
+      </button>
+      {open ? (
+        <div id="spend-panel" className="card spend-panel">
+          <h2 className="spend-title">DeepSeek balance</h2>
+          {empty ? (
+            <p className="alert">
+              <AlertIcon />
+              Out of credit. Top up in the DeepSeek console.
+            </p>
+          ) : null}
+          {usd ? (
+            <dl className="spend-rows">
+              <dt>Topped up</dt>
+              <dd>{money(usd.toppedUp)}</dd>
+              <dt>Free credit</dt>
+              <dd>{money(usd.granted)}</dd>
+              <dt className="spend-total">Left</dt>
+              <dd className="spend-total">{money(usd.total)}</dd>
+            </dl>
+          ) : (
+            <p className="muted small">Couldn&apos;t read the balance right now.</p>
+          )}
+          <h2 className="spend-title">Spent on this device</h2>
+          <div className="spend-device">
+            <p>
+              <span className="spend-amount">{formatUsd(spent?.usd ?? 0)}</span>
+              {spent ? (
+                <span className="spend-since">since {SINCE_FORMAT.format(new Date(spent.since))}</span>
+              ) : null}
+            </p>
+            <button type="button" className="btn btn--secondary btn--small" onClick={onReset} disabled={!spent}>
+              Reset
+            </button>
+          </div>
+          <p className="muted small">
+            Worked out from each translation&apos;s tokens and DeepSeek&apos;s prices. The DeepSeek console has the
+            exact record, across all devices.
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -133,7 +247,11 @@ function App() {
     text: string;
     pinyin: Segment[] | null;
     variety: TargetVariety;
+    costUsd: number | null;
   } | null>(null);
+  const [balance, setBalance] = useState<BalanceOutcome | null>(null);
+  const [balanceTick, setBalanceTick] = useState(0);
+  const [spent, setSpent] = useState<Spent | null>(() => loadSpent());
   const [showPinyin, setShowPinyin] = useState(() => loadShowPinyin());
   const [error, setError] = useState<Failure | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
@@ -156,6 +274,18 @@ function App() {
     },
     [],
   );
+
+  // The balance loads after unlock and refreshes after each translation.
+  useEffect(() => {
+    if (password === null) return;
+    let live = true;
+    void requestBalance(password).then((outcome) => {
+      if (live) setBalance(outcome);
+    });
+    return () => {
+      live = false;
+    };
+  }, [password, balanceTick]);
 
   const sourceCount = countChars(sourceText);
   const noteCount = countChars(contextNote);
@@ -197,7 +327,11 @@ function App() {
     });
     setLoading(false);
     if (outcome.ok) {
-      setResult({ text: outcome.translation, pinyin: outcome.pinyin, variety });
+      setResult({ text: outcome.translation, pinyin: outcome.pinyin, variety, costUsd: outcome.costUsd });
+      if (outcome.costUsd !== null) {
+        setSpent(addSpent(outcome.costUsd, new Date().toISOString().slice(0, 10)));
+      }
+      setBalanceTick((n) => n + 1);
     } else if (outcome.code === "wrong_password") {
       clearPassword();
       setGateMessage(outcome.message);
@@ -234,6 +368,7 @@ function App() {
 
   if (password === null) {
     return (
+      <Shell actions={<ThemeToggle />}>
       <div className="gate-wrap">
         <form className="card gate" onSubmit={unlock}>
           <span className="gate-icon">
@@ -273,6 +408,7 @@ function App() {
           </p>
         </figure>
       </div>
+      </Shell>
     );
   }
 
@@ -288,7 +424,20 @@ function App() {
   const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   const varietyLabel = (value: TargetVariety) => VARIETIES.find((v) => v.value === value)?.label;
 
+  function resetSpending() {
+    resetSpent();
+    setSpent(null);
+  }
+
   return (
+    <Shell
+      actions={
+        <>
+          <SpendPill balance={balance} spent={spent} onReset={resetSpending} />
+          <ThemeToggle />
+        </>
+      }
+    >
     <form ref={formRef} className="workspace" onSubmit={submit} noValidate>
       <div className="toolbar">
         <div className="direction">
@@ -450,6 +599,9 @@ function App() {
 
         {result ? (
           <div className="pane-foot">
+            {result.costUsd !== null ? (
+              <span className="cost">This translation: {formatUsd(result.costUsd)}</span>
+            ) : null}
             <span role="status" className="status">
               {copyState === "copied"
                 ? "Copied"
@@ -465,5 +617,6 @@ function App() {
         ) : null}
       </section>
     </form>
+    </Shell>
   );
 }

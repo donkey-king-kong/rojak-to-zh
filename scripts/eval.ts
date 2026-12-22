@@ -9,10 +9,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createChatClientFromEnv, MissingConfigError } from "../lib/translation/config";
 import { parseExamples, runChecks } from "../lib/translation/examples";
+import { costUsd } from "../lib/translation/pricing";
 import { translate } from "../lib/translation/translate";
 import type { ChatClient } from "../lib/translation/types";
 
-const TIMEOUT_MS = 60_000;
+const TIMEOUT_MS = 90_000;
 
 async function main() {
   let chat;
@@ -34,6 +35,7 @@ async function main() {
   const failedRows: number[] = [];
   const latencies: number[] = [];
   let pinyinValid = 0;
+  let costTotal = 0;
 
   // Keep the last raw reply, to tell pinyin the model left out from pinyin that failed validation.
   let lastReply = "";
@@ -52,11 +54,12 @@ async function main() {
     lastReply = "";
     const started = performance.now();
     try {
-      const { translation, segments } = await translate(
+      const { translation, segments, usage } = await translate(
         { sourceText: example.sourceText, targetVariety: example.variety },
         { chat: recording, signal: AbortSignal.timeout(TIMEOUT_MS) },
       );
       output = translation;
+      if (usage) costTotal += costUsd(process.env.LLM_MODEL ?? "", usage, new Date()) ?? 0;
       if (segments) {
         pinyin = "valid";
         pinyinValid++;
@@ -92,6 +95,7 @@ async function main() {
   const average = latencies.reduce((a, b) => a + b, 0) / latencies.length;
   console.log(`Average latency: ${(average / 1000).toFixed(2)} s per request (max ${(Math.max(...latencies) / 1000).toFixed(2)} s).`);
   console.log(`Pinyin valid: ${pinyinValid}/${examples.length}.`);
+  console.log(`Cost of this run: US$${costTotal.toFixed(4)}.`);
   console.log("Hard checks do not judge naturalness; compare against the references by eye.");
 }
 

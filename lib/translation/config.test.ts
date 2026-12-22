@@ -33,7 +33,7 @@ describe("createChatClientFromEnv", () => {
       temperature: 1.3,
       thinking: { type: "disabled" },
       response_format: { type: "json_object" },
-      max_tokens: 32_768,
+      max_tokens: 65_536,
     });
   });
 

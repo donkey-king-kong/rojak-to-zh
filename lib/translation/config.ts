@@ -8,12 +8,12 @@ import type { ChatClient } from "./types";
  *   while thinking. v1 uses the chat (non-reasoning) mode.
  * - DeepSeek recommends temperature 1.3 for translation.
  * - The reply is JSON (translation plus pinyin segments, ADR-0008). max_tokens
- *   keeps it from being cut off: a 2,000-character source can yield about 2,000
- *   Chinese characters, roughly 1,500 segments at about 20 tokens each. The
- *   model allows up to 384K.
+ *   keeps it from being cut off: a 4,000-character source can yield about 4,000
+ *   Chinese characters, roughly 3,000 segments at about 20 tokens each. The
+ *   model allows up to 384K, and only tokens actually produced are billed.
  */
 export const TRANSLATION_TEMPERATURE = 1.3;
-export const MAX_OUTPUT_TOKENS = 32_768;
+export const MAX_OUTPUT_TOKENS = 65_536;
 export const PROVIDER_EXTRA_BODY = {
   thinking: { type: "disabled" },
   response_format: { type: "json_object" },

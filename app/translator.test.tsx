@@ -14,12 +14,19 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
   });
 }
 
-let fetchMock: ReturnType<typeof vi.fn>;
+let fetchMock: ReturnType<typeof vi.fn<(url: string, init?: RequestInit) => Promise<Response>>>;
+let balanceMock: ReturnType<typeof vi.fn<(url: string, init?: RequestInit) => Promise<Response>>>;
 
 beforeEach(() => {
   window.localStorage.clear();
   fetchMock = vi.fn(async () => jsonResponse({ translation: "能打包吗？" }));
-  vi.stubGlobal("fetch", fetchMock);
+  balanceMock = vi.fn(async () =>
+    jsonResponse({ available: true, balances: [{ currency: "USD", total: 4.82, granted: 0.5, toppedUp: 4.32 }] }),
+  );
+  // fetchMock sees only translation requests; the header balance goes to balanceMock.
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    String(url).includes("/api/balance") ? balanceMock(url, init) : fetchMock(url, init),
+  );
 });
 
 afterEach(() => {
@@ -134,11 +141,11 @@ describe("target variety", () => {
 });
 
 describe("limits", () => {
-  it("blocks submit over 2,000 characters and says so", async () => {
+  it("blocks submit over 4,000 characters and says so", async () => {
     unlocked();
     const user = userEvent.setup();
     render(<Translator />);
-    setSource("a".repeat(2001));
+    setSource("a".repeat(4001));
     const button = screen.getByRole("button", { name: /^translate$/i }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(screen.getAllByText(/1 over/i).length).toBeGreaterThan(0);
@@ -146,14 +153,14 @@ describe("limits", () => {
     fireEvent.keyDown(screen.getByLabelText(/source text/i), { key: "Enter", ctrlKey: true });
     expect(fetchMock).not.toHaveBeenCalled();
 
-    setSource("a".repeat(2000));
+    setSource("a".repeat(4000));
     expect(button.disabled).toBe(false);
   });
 
   it("counts code points like the server", () => {
     unlocked();
     render(<Translator />);
-    setSource("😀".repeat(2000));
+    setSource("😀".repeat(4000));
     expect((screen.getByRole("button", { name: /^translate$/i }) as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -392,5 +399,79 @@ describe("theme toggle", () => {
     window.localStorage.setItem("rojak.theme", "dark");
     render(<Translator />);
     expect(screen.getByRole("button", { name: /switch to light theme/i })).toBeTruthy();
+  });
+});
+
+describe("spending", () => {
+  it("shows the balance left once unlocked, and its breakdown on tap", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    render(<Translator />);
+    const pill = await screen.findByRole("button", { name: /US\$4\.82 left/ });
+    expect((balanceMock.mock.calls[0][1] as RequestInit).headers).toEqual({ "x-app-password": "pw" });
+    await user.click(pill);
+    expect(pill.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("US$4.32")).toBeTruthy();
+    expect(screen.getByText("US$0.50")).toBeTruthy();
+  });
+
+  it("doesn't ask for the balance before unlock", () => {
+    render(<Translator />);
+    expect(balanceMock).not.toHaveBeenCalled();
+  });
+
+  it("says when the balance can't be read", async () => {
+    unlocked();
+    balanceMock.mockResolvedValue(jsonResponse({ error: { code: "balance_unavailable" } }, 502));
+    render(<Translator />);
+    expect(await screen.findByRole("button", { name: /balance unavailable/i })).toBeTruthy();
+  });
+
+  it("shows each translation's cost, adds it to this device's total and refreshes the balance", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(async () => jsonResponse({ translation: "好", pinyin: null, costUsd: 0.0012 }));
+    render(<Translator />);
+    await screen.findByRole("button", { name: /left/ });
+    setSource("ok");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    expect(await screen.findByText("This translation: US$0.0012")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("This translation: US$0.0012");
+    const stored = JSON.parse(window.localStorage.getItem("rojak.spent") ?? "null");
+    expect(stored.usd).toBeCloseTo(0.0024, 10);
+    await waitFor(() => expect(balanceMock.mock.calls.length).toBeGreaterThanOrEqual(3));
+
+    await user.click(screen.getByRole("button", { name: /left/ }));
+    expect(screen.getByText("US$0.0024")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^reset$/i }));
+    expect(window.localStorage.getItem("rojak.spent")).toBeNull();
+    expect(screen.getByText("US$0.00")).toBeTruthy();
+  });
+
+  it("shows no cost line when the cost is unknown", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    render(<Translator />);
+    setSource("ok");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("能打包吗？");
+    expect(screen.queryByText(/this translation:/i)).toBeNull();
+    expect(window.localStorage.getItem("rojak.spent")).toBeNull();
+  });
+});
+
+describe("spending panel", () => {
+  it("closes on Escape and on a tap outside", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    render(<Translator />);
+    const pill = await screen.findByRole("button", { name: /left/ });
+    await user.click(pill);
+    await user.keyboard("{Escape}");
+    expect(pill.getAttribute("aria-expanded")).toBe("false");
+    await user.click(pill);
+    await user.click(screen.getByLabelText(/source text/i));
+    expect(pill.getAttribute("aria-expanded")).toBe("false");
   });
 });

@@ -11,7 +11,7 @@ The repo is open source (public on GitHub), and v1 is for the owner only. The ap
 1. **The key never enters the repo.** It is read from an environment variable (`LLM_API_KEY`, see ADR-0006). `.env` is in `.gitignore`; a committed `.env.example` lists variable names with empty values. Forks bring their own key.
 2. **The key never reaches the browser.** Only the server-side translate endpoint uses it.
 3. **Access password.** The deployed site requires a single shared password (`APP_PASSWORD` env var), checked server-side on every translate request. No accounts.
-4. **Limits on the endpoint.** Reject source text over a maximum length (e.g. 2,000 characters) and apply a simple rate limit (e.g. per IP per minute and per day).
+4. **Limits on the endpoint.** Reject source text over a maximum length (2,000 characters at first, 4,000 since 2026-12-22) and apply a simple rate limit (e.g. per IP per minute and per day).
 5. **Hard spend cap at the provider.** Set a low monthly spend limit in the LLM provider's console. This is the final backstop if everything else fails.
 6. **Secret scanning.** Enable GitHub secret scanning and push protection on the repo.
 

@@ -1,7 +1,7 @@
 import { validateSegments } from "../translation/segments";
 import type { Segment, TargetVariety } from "../translation/types";
 
-export const MAX_SOURCE_CHARS = 2000;
+export const MAX_SOURCE_CHARS = 4000;
 export const MAX_NOTE_CHARS = 300;
 
 export type ApiErrorCode =
@@ -22,7 +22,7 @@ export type TranslateRequest = {
 };
 
 export type TranslateOutcome =
-  | { ok: true; translation: string; pinyin: Segment[] | null }
+  | { ok: true; translation: string; pinyin: Segment[] | null; costUsd: number | null }
   | { ok: false; code: ApiErrorCode; message: string; retryAfterSeconds?: number };
 
 const SERVER_CODES: readonly ApiErrorCode[] = [
@@ -96,9 +96,14 @@ export async function requestTranslation(
   }
 
   if (response.ok) {
-    const { translation, pinyin } = (body ?? {}) as { translation?: unknown; pinyin?: unknown };
+    const { translation, pinyin, costUsd } = (body ?? {}) as Record<string, unknown>;
     if (typeof translation === "string" && translation !== "") {
-      return { ok: true, translation, pinyin: validateSegments(translation, pinyin) };
+      return {
+        ok: true,
+        translation,
+        pinyin: validateSegments(translation, pinyin),
+        costUsd: typeof costUsd === "number" && Number.isFinite(costUsd) && costUsd >= 0 ? costUsd : null,
+      };
     }
     return { ok: false, code: "unknown", message: FALLBACK_MESSAGES.unknown };
   }
@@ -119,4 +124,44 @@ export async function requestTranslation(
     message,
     ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),
   };
+}
+
+export type Balance = { currency: string; total: number; granted: number; toppedUp: number };
+
+export type BalanceOutcome =
+  | { ok: true; available: boolean; balances: Balance[] }
+  | { ok: false; code: "wrong_password" | "unavailable" };
+
+const isBalance = (b: unknown): b is Balance => {
+  const v = b as Record<string, unknown> | null;
+  return (
+    typeof v?.currency === "string" &&
+    [v.total, v.granted, v.toppedUp].every((n) => typeof n === "number" && Number.isFinite(n))
+  );
+};
+
+/** GET /api/balance. Any failure other than a wrong password is just "unavailable". */
+export async function requestBalance(
+  password: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<BalanceOutcome> {
+  try {
+    const response = await fetchImpl("/api/balance", { headers: { "x-app-password": password } });
+    if (response.status === 401) return { ok: false, code: "wrong_password" };
+    if (!response.ok) return { ok: false, code: "unavailable" };
+    const body = (await response.json()) as { available?: unknown; balances?: unknown };
+    const balances = Array.isArray(body.balances) ? body.balances.filter(isBalance) : [];
+    if (typeof body.available !== "boolean" || balances.length === 0) {
+      return { ok: false, code: "unavailable" };
+    }
+    return { ok: true, available: body.available, balances };
+  } catch {
+    return { ok: false, code: "unavailable" };
+  }
+}
+
+/** US$ with enough decimals that a fraction of a cent still shows. */
+export function formatUsd(amount: number): string {
+  const digits = amount !== 0 && Math.abs(amount) < 0.01 ? 4 : 2;
+  return `US$${amount.toFixed(digits)}`;
 }

@@ -8,10 +8,13 @@ export type TranslateInput = {
 
 export type ChatMessage = { role: "system" | "user"; content: string };
 
+/** Tokens one or more calls used, as the provider bills them. */
+export type Usage = { inputCacheHit: number; inputCacheMiss: number; output: number };
+
 export type ChatClient = {
   complete(
     messages: ChatMessage[],
-    options?: { signal?: AbortSignal },
+    options?: { signal?: AbortSignal; onUsage?: (usage: Usage) => void },
   ): Promise<string>;
 };
 
@@ -22,4 +25,6 @@ export type Translation = {
   translation: string;
   /** The segments join to `translation`; null when the model's pinyin was unusable. */
   segments: Segment[] | null;
+  /** Every call this translation made, retries included. Absent when unreported. */
+  usage?: Usage;
 };

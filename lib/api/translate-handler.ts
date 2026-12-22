@@ -1,9 +1,9 @@
 import { MissingConfigError } from "../translation/config";
 import { TranslationError, type FailureReason } from "../translation/errors";
 import type { RateLimiter } from "./rate-limiter";
-import type { TargetVariety, TranslateInput, Translation } from "../translation/types";
+import type { TargetVariety, TranslateInput, Translation, Usage } from "../translation/types";
 
-export const MAX_SOURCE_CHARS = 2000;
+export const MAX_SOURCE_CHARS = 4000;
 export const MAX_NOTE_CHARS = 300;
 
 /** Thrown by `checkPassword` when the server has no password configured. */
@@ -24,6 +24,8 @@ export type TranslateHandlerDeps = {
   translate(input: TranslateInput, options: { signal: AbortSignal }): Promise<Translation>;
   /** Returns whether `given` matches. May throw ServerMisconfiguredError. */
   checkPassword(given: string): boolean;
+  /** The USD cost of `usage`, or null when the model's prices are unknown. */
+  price(usage: Usage): number | null;
   rateLimiter: RateLimiter;
   now(): number;
   log(entry: LogEntry): void;
@@ -142,14 +144,15 @@ export function createTranslateHandler(deps: TranslateHandlerDeps) {
       );
     });
     try {
-      const { translation, segments } = await Promise.race([
+      const { translation, segments, usage } = await Promise.race([
         deps.translate(parsed.input, { signal }),
         aborted,
       ]);
       if (typeof translation !== "string" || translation === "") {
         return fail("translation_failed", {}, "empty_output");
       }
-      return respond(200, { translation, pinyin: segments });
+      const costUsd = usage ? deps.price(usage) : null;
+      return respond(200, { translation, pinyin: segments, costUsd });
     } catch (error) {
       // A missing LLM_* variable is a deploy mistake, not a passing failure.
       if (error instanceof MissingConfigError) {
