@@ -125,18 +125,27 @@ describe("translate: pinyin validation", () => {
     ["an empty text", "好", [seg(""), seg("好", "hǎo")]],
     ["words that don't join to the translation", "好的", [seg("好", "hǎo")]],
     ["reordered words", "你好", [seg("好", "hǎo"), seg("你", "nǐ")]],
-    ["too few syllables", "我们", [seg("我们", "wǒ")]],
-    ["too many syllables", "好", [seg("好", "hǎo de")]],
-    ["joined syllables", "我们", [seg("我们", "wǒmen")]],
-    ["no pinyin on Chinese", "好", [seg("好")]],
-    ["pinyin on English", "app", [seg("app", "app")]],
-    ["pinyin on punctuation", "。", [seg("。", "。")]],
-    ["tone numbers", "好", [seg("好", "hao3")]],
-    ["Chinese as pinyin", "好", [seg("好", "好")]],
-    ["a merge without an r", "一会儿", [seg("一会儿", "yí huì")]],
-    ["a merge without 儿", "好的", [seg("好的", "hǎor")]],
+    ["no word left with pinyin", "好。", [seg("好", "hao3"), seg("。")]],
   ])("drops all pinyin but keeps the translation: %s", async (_name, translation, segments) => {
     expect(await segmentsFor(translation, segments)).toBeNull();
+  });
+
+  // One bad word loses only its own pinyin (ADR-0008).
+  it.each([
+    ["too few syllables", "我们", "wǒ"],
+    ["too many syllables", "好", "hǎo de"],
+    ["joined syllables", "我们", "wǒmen"],
+    ["no pinyin on Chinese", "好", null],
+    ["a non-string pinyin", "好", 3],
+    ["pinyin on English", "app", "app"],
+    ["pinyin on punctuation", "，", "，"],
+    ["tone numbers", "好", "hao3"],
+    ["Chinese as pinyin", "好", "好"],
+    ["a merge without an r", "一会儿", "yí huì"],
+    ["a merge without 儿", "好的", "hǎor"],
+  ])("drops only that word's pinyin: %s", async (_name, text, pinyin) => {
+    const segments = [{ text, pinyin }, seg("来", "lái")];
+    expect(await segmentsFor(`${text}来`, segments)).toEqual([seg(text), seg("来", "lái")]);
   });
 });
 

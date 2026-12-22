@@ -50,7 +50,7 @@ Success `200`:
 { "translation": "string", "pinyin": [{ "text": "我们", "pinyin": "wǒ men" }, { "text": "。", "pinyin": null }] }
 ```
 
-`pinyin` is a list of word segments whose `text` values join to exactly `translation` (spacing is taken from the translation). A segment's `pinyin` is `null` when it has no Chinese characters. The whole `pinyin` field is `null` when the model's segments fail validation (ADR-0008); the translation is still returned.
+`pinyin` is a list of word segments whose `text` values join to exactly `translation` (spacing is taken from the translation). A segment's `pinyin` is `null` when it has no Chinese characters, or when the model's pinyin for that word was malformed. The whole `pinyin` field is `null` when the segments don't spell the translation or no word has pinyin (ADR-0008); the translation is still returned.
 
 Errors, as `{ "error": { "code": "...", "message": "..." } }`:
 

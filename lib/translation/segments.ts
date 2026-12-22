@@ -19,13 +19,18 @@ function syllablesMatch(han: string[], pinyin: string): boolean {
   return merged > 0 && merged <= Math.min(mergeable, erhua);
 }
 
+/**
+ * The segment, or null when it is not one at all. A word whose pinyin is
+ * malformed keeps its text and loses only its pinyin, so one bad word does not
+ * cost the whole translation its pinyin.
+ */
 function parseSegment(value: unknown): Segment | null {
-  const { text, pinyin } = (value ?? {}) as Record<string, unknown>;
+  if (typeof value !== "object" || value === null) return null;
+  const { text, pinyin } = value as Record<string, unknown>;
   if (typeof text !== "string" || text === "") return null;
   const han = text.match(HAN);
-  if (!han) return pinyin === null ? { text, pinyin } : null;
-  if (typeof pinyin !== "string" || !syllablesMatch(han, pinyin)) return null;
-  return { text, pinyin };
+  const valid = han !== null && typeof pinyin === "string" && syllablesMatch(han, pinyin);
+  return { text, pinyin: valid ? (pinyin as string) : null };
 }
 
 /**
@@ -61,9 +66,11 @@ function recut(translation: string, segments: Segment[]): Segment[] | null {
 }
 
 /**
- * The model's segments, or null unless every one is well formed and together
- * they spell `translation`, spaces aside (ADR-0008). Misaligned pinyin must
- * never reach the screen. Readings and tones are not (and cannot be) checked.
+ * The model's segments, or null unless they are all segments and together they
+ * spell `translation`, spaces aside (ADR-0008). Misaligned pinyin must never
+ * reach the screen. A word with malformed pinyin is shown without it; if no
+ * word is left with pinyin, the result is null. Readings and tones are not (and
+ * cannot be) checked.
  */
 export function validateSegments(translation: string, value: unknown): Segment[] | null {
   if (!Array.isArray(value)) return null;
@@ -73,5 +80,6 @@ export function validateSegments(translation: string, value: unknown): Segment[]
     if (!segment) return null;
     segments.push(segment);
   }
-  return recut(translation, segments);
+  const result = recut(translation, segments);
+  return result?.some((s) => s.pinyin !== null) ? result : null;
 }
