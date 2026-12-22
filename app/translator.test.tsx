@@ -4,6 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Translator } from "./translator";
 
+// jsdom has no layout, so it lacks the text measuring the pinyin spacing uses.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+
 const PASSWORD_KEY = "rojak.password";
 const VARIETY_KEY = "rojak.variety";
 
@@ -334,13 +337,13 @@ describe("pinyin", () => {
   }
 
   const readings = (container: HTMLElement) =>
-    [...container.querySelectorAll("rt")].map((rt) => rt.textContent);
+    [...container.querySelectorAll(".reading")].map((rt) => rt.textContent);
   const toggle = () => screen.getByRole("button", { name: /^pinyin$/i });
 
   it("shows each syllable over its own character, hidden from screen readers", async () => {
     const { container } = await translateWith({ translation, pinyin });
     expect(readings(container)).toEqual(["néng", "dǎ", "bāo", "ma"]);
-    for (const rt of container.querySelectorAll("rt")) {
+    for (const rt of container.querySelectorAll(".reading")) {
       expect(rt.getAttribute("aria-hidden")).toBe("true");
     }
     expect(container.querySelector('[lang="zh-Hans"]')?.textContent).toBe("能néng打dǎ包bāo app 吗ma？");
@@ -483,7 +486,7 @@ describe("long text", () => {
 
     deliver(jsonResponse({ pinyin: [{ text: "你好", pinyin: "nǐ hǎo" }], costUsd: 0.002 }));
     expect(await screen.findByText("This translation: US$0.0120")).toBeTruthy();
-    expect([...container.querySelectorAll("rt")].map((rt) => rt.textContent)).toEqual(["nǐ", "hǎo"]);
+    expect([...container.querySelectorAll(".reading")].map((rt) => rt.textContent)).toEqual(["nǐ", "hǎo"]);
     expect(screen.queryByLabelText("Translating")).toBeNull();
     expect(JSON.parse(window.localStorage.getItem("rojak.spent") ?? "null").usd).toBeCloseTo(0.012, 10);
   });
