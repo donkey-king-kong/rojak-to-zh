@@ -72,6 +72,7 @@ const FORMALITY_OPTIONS: { value: Formality | undefined; label: string }[] = [
 const WARN_AT = 3800;
 const NOTE_WARN_AT = 240;
 const COPIED_MS = 2000;
+const WRONG_PASSWORD = "That password isn't right. Please try again.";
 /** Past this many characters the result switches from sign size to reading size. */
 const LONG_RESULT_CHARS = 140;
 /** HTTP headers can only carry printable ASCII safely. */
@@ -310,12 +311,22 @@ function App() {
     [],
   );
 
+  /** Back to the gate; the typed text stays. */
+  function rejectPassword(message: string) {
+    clearPassword();
+    setGateMessage(message);
+    setPassword(null);
+  }
+
   // The balance loads after unlock and refreshes after each translation.
   useEffect(() => {
     if (password === null) return;
     let live = true;
     void requestBalance(password).then((outcome) => {
-      if (live) setBalance(outcome);
+      if (!live) return;
+      // The first request after unlocking, so a wrong password shows here.
+      if (!outcome.ok && outcome.code === "wrong_password") rejectPassword(WRONG_PASSWORD);
+      else setBalance(outcome);
     });
     return () => {
       live = false;
@@ -394,9 +405,7 @@ function App() {
     }
     setLoading(false);
     if (outcome.code === "wrong_password") {
-      clearPassword();
-      setGateMessage(outcome.message);
-      setPassword(null);
+      rejectPassword(outcome.message);
     } else {
       setError(outcome);
     }
