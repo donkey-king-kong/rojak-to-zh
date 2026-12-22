@@ -256,6 +256,21 @@ figure {
   background: var(--surface-2);
 }
 
+.btn--quiet {
+  color: var(--text-2);
+  background: transparent;
+}
+
+.btn--quiet:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.btn--quiet.btn--danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
 .btn--block {
   width: 100%;
 }
@@ -825,6 +840,86 @@ kbd {
   display: none;
 }
 
+/* ---------- Recent translations ---------- */
+
+.history {
+  margin-top: 1rem;
+}
+
+.history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  padding-right: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.history-open {
+  flex: 1;
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: 0.75rem 0.5rem 0.75rem 1.125rem;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.history-open:hover:not(:disabled) .history-zh {
+  color: var(--accent-text);
+}
+
+.history-open:disabled {
+  cursor: progress;
+}
+
+.history-zh,
+.history-source {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-zh {
+  font-family: var(--font-zh);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  transition: color 150ms var(--ease);
+}
+
+.history-source {
+  font-size: 0.875rem;
+  color: var(--text-2);
+}
+
+.history-meta {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.history-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.25rem 0.75rem 0.25rem 1.125rem;
+}
+
+.history-foot .btn {
+  margin-left: auto;
+}
+
 /* ---------- Loading ---------- */
 
 .skeleton {
@@ -922,7 +1017,9 @@ kbd {
     padding: 1.25rem 1.5rem;
   }
 
-  .pane-head {
+  .pane-head,
+  .history-open,
+  .history-foot {
     padding-left: 1.5rem;
   }
 

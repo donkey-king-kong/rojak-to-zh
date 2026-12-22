@@ -11,8 +11,10 @@ import {
   type ReactNode,
 } from "react";
 import { copyText } from "../lib/ui/clipboard";
+import { addHistory, clearHistory, loadHistory, removeHistory, type HistoryEntry } from "../lib/ui/history";
 import { rubyUnits } from "../lib/ui/ruby";
 import { spaceReadings } from "../lib/ui/ruby-spacing";
+import { History } from "./history";
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -270,12 +272,14 @@ function App() {
   const [balance, setBalance] = useState<BalanceOutcome | null>(null);
   const [balanceTick, setBalanceTick] = useState(0);
   const [spent, setSpent] = useState<Spent | null>(() => loadSpent());
+  const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
   const [showPinyin, setShowPinyin] = useState(() => loadShowPinyin());
   const [error, setError] = useState<Failure | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
   const formRef = useRef<HTMLFormElement>(null);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
+  const resultRef = useRef<HTMLElement>(null);
   const focusSourceNext = useRef(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Which translation is current, so late pinyin for an older one is dropped.
@@ -359,12 +363,14 @@ function App() {
       setBalanceTick((n) => n + 1);
       if (run !== runRef.current) return;
       setLoading(false);
-      setResult({
+      const translated = {
         text: outcome.translation,
         pinyin: later.pinyin,
         variety,
         costUsd: costs.length ? costs.reduce((a, b) => a + b, 0) : null,
-      });
+      };
+      setResult(translated);
+      setHistory(addHistory({ at: Date.now(), sourceText, contextNote, ...translated }));
       return;
     }
     setLoading(false);
@@ -375,6 +381,17 @@ function App() {
     } else {
       setError(outcome);
     }
+  }
+
+  /** Puts an earlier translation back as it was, without another request. */
+  function reopen(entry: HistoryEntry) {
+    setSourceText(entry.sourceText);
+    setContextNote(entry.contextNote);
+    setVariety(entry.variety);
+    setResult({ text: entry.text, pinyin: entry.pinyin, variety: entry.variety, costUsd: entry.costUsd });
+    setError(null);
+    setCopyState("idle");
+    resultRef.current?.focus();
   }
 
   function togglePinyin() {
@@ -566,7 +583,7 @@ function App() {
         </div>
       </section>
 
-      <section className="card pane pane--result" aria-label="Natural Chinese">
+      <section ref={resultRef} tabIndex={-1} className="card pane pane--result" aria-label="Natural Chinese">
         <div className="pane-head">
           <h2 className="label">
             Natural Chinese
@@ -653,6 +670,14 @@ function App() {
         ) : null}
       </section>
     </form>
+    <History
+      entries={history}
+      busy={loading}
+      varietyLabel={varietyLabel}
+      onOpen={reopen}
+      onRemove={(id) => setHistory(removeHistory(id))}
+      onClear={() => setHistory(clearHistory())}
+    />
     </Shell>
   );
 }

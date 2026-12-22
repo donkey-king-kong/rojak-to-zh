@@ -72,7 +72,7 @@ describe("password gate", () => {
 
     await user.type(screen.getByLabelText(/source text/i), "Can tapau or not?");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
-    await screen.findByText("能打包吗？");
+    await screen.findByText("能打包吗？", { selector: ".result" });
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/translate");
@@ -104,13 +104,14 @@ describe("password gate", () => {
     );
   });
 
-  it("never stores the source text", async () => {
+  it("stores the source text only in the recent translations", async () => {
     unlocked();
     const user = userEvent.setup();
     render(<Translator />);
     setSource("private words");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
-    await screen.findByText("能打包吗？");
+    await screen.findByText("能打包吗？", { selector: ".result" });
+    window.localStorage.removeItem("rojak.history");
     expect(JSON.stringify({ ...window.localStorage })).not.toContain("private words");
   });
 });
@@ -137,7 +138,7 @@ describe("target variety", () => {
 
     setSource("Got meeting at 3.");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
-    await screen.findByText("能打包吗？");
+    await screen.findByText("能打包吗？", { selector: ".result" });
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(JSON.parse(init.body as string).targetVariety).toBe("sg-my");
   });
@@ -182,7 +183,7 @@ describe("submitting", () => {
     render(<Translator />);
     setSource("Can or not?");
     fireEvent.keyDown(screen.getByLabelText(/source text/i), { key: "Enter", ctrlKey: true });
-    await screen.findByText("能打包吗？");
+    await screen.findByText("能打包吗？", { selector: ".result" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     fireEvent.keyDown(screen.getByLabelText(/source text/i), { key: "Enter", metaKey: true });
@@ -199,7 +200,7 @@ describe("submitting", () => {
     const busy = (await screen.findByRole("button", { name: /translating/i })) as HTMLButtonElement;
     expect(busy.disabled).toBe(true);
     resolve(jsonResponse({ translation: "好" }));
-    await screen.findByText("好");
+    await screen.findByText("好", { selector: ".result" });
     expect((screen.getByRole("button", { name: /^translate$/i }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
@@ -210,7 +211,7 @@ describe("result", () => {
     render(<Translator />);
     setSource("Can tapau or not?");
     fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
-    const result = await screen.findByText("能打包吗？");
+    const result = await screen.findByText("能打包吗？", { selector: ".result" });
     expect(result.closest("[lang]")?.getAttribute("lang")).toBe("zh-Hans");
   });
 
@@ -223,8 +224,8 @@ describe("result", () => {
     render(<Translator />);
     setSource("Can tapau or not?");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
-    await screen.findByText("能打包吗？");
-    await user.click(screen.getByRole("button", { name: /copy/i }));
+    await screen.findByText("能打包吗？", { selector: ".result" });
+    await user.click(screen.getByRole("button", { name: /^copy translation$/i }));
     expect(writeText).toHaveBeenCalledWith("能打包吗？");
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/copied/i));
   });
@@ -237,8 +238,8 @@ describe("result", () => {
     render(<Translator />);
     setSource("Can tapau or not?");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
-    await screen.findByText("能打包吗？");
-    await user.click(screen.getByRole("button", { name: /copy/i }));
+    await screen.findByText("能打包吗？", { selector: ".result" });
+    await user.click(screen.getByRole("button", { name: /^copy translation$/i }));
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toMatch(/couldn't copy/i),
     );
@@ -253,11 +254,11 @@ describe("result", () => {
     render(<Translator />);
     setSource("Can tapau or not?");
     fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
-    const short = await screen.findByText("能打包吗？");
+    const short = await screen.findByText("能打包吗？", { selector: ".result" });
     expect(short.className).not.toMatch(/result--long/);
 
     fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
-    const longResult = await screen.findByText(long);
+    const longResult = await screen.findByText(long, { selector: ".result" });
     expect(longResult.className).toMatch(/result--long/);
   });
 
@@ -270,8 +271,8 @@ describe("result", () => {
     render(<Translator />);
     setSource("Can tapau or not?");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
-    await screen.findByText("能打包吗？");
-    await user.click(screen.getByRole("button", { name: /copy/i }));
+    await screen.findByText("能打包吗？", { selector: ".result" });
+    await user.click(screen.getByRole("button", { name: /^copy translation$/i }));
     expect(exec).toHaveBeenCalledWith("copy");
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/copied/i));
   });
@@ -332,7 +333,7 @@ describe("pinyin", () => {
     const view = render(<Translator />);
     setSource("Can tapau or not?");
     fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
-    await screen.findByRole("button", { name: /copy/i });
+    await screen.findByRole("button", { name: /^copy translation$/i });
     return view;
   }
 
@@ -371,7 +372,7 @@ describe("pinyin", () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     await translateWith({ translation, pinyin });
-    fireEvent.click(screen.getByRole("button", { name: /copy/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^copy translation$/i }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(translation));
   });
 
@@ -458,7 +459,7 @@ describe("spending", () => {
     render(<Translator />);
     setSource("ok");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
-    await screen.findByText("能打包吗？");
+    await screen.findByText("能打包吗？", { selector: ".result" });
     expect(screen.queryByText(/this translation:/i)).toBeNull();
     expect(window.localStorage.getItem("rojak.spent")).toBeNull();
   });
@@ -518,5 +519,65 @@ describe("spending panel", () => {
     await user.click(pill);
     await user.click(screen.getByLabelText(/source text/i));
     expect(pill.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("recent translations", () => {
+  const saved = (id: string, sourceText: string, text: string) => ({
+    id, at: 1, sourceText, contextNote: "to my boss", variety: "sg-my", text, pinyin: null, costUsd: 0.002,
+  });
+  const store = (...entries: unknown[]) => window.localStorage.setItem("rojak.history", JSON.stringify(entries));
+  const list = () => screen.queryByRole("region", { name: /recent translations/i });
+
+  beforeEach(unlocked);
+
+  it("is hidden until there is something to show, then lists new translations", async () => {
+    render(<Translator />);
+    expect(list()).toBeNull();
+    setSource("Can tapau or not?");
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    await waitFor(() => expect(list()?.textContent).toContain("Can tapau or not?"));
+  });
+
+  it("reopens a translation as it was, without a request or a changed default", async () => {
+    store(saved("a", "Eat already?", "吃了吗？"));
+    render(<Translator />);
+    fireEvent.click(screen.getByRole("button", { name: /^吃了吗/ }));
+    expect((screen.getByLabelText(/source text/i) as HTMLTextAreaElement).value).toBe("Eat already?");
+    expect((screen.getByLabelText(/context note/i) as HTMLInputElement).value).toBe("to my boss");
+    expect((screen.getByRole("radio", { name: /singapore/i }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText("This translation: US$0.0020")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Natural Chinese" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(VARIETY_KEY)).toBeNull();
+  });
+
+  it("can't be reopened over a running translation", async () => {
+    store(saved("a", "Eat already?", "吃了吗？"));
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    render(<Translator />);
+    setSource("hello");
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    expect((screen.getByRole("button", { name: /^吃了吗/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("deletes one, and clears all only after a second tap", async () => {
+    store(saved("a", "one", "一"), saved("b", "two", "二"), saved("c", "three", "三"));
+    render(<Translator />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete one" }));
+    expect(list()?.textContent).not.toContain("一");
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(list()).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete all 2?" }));
+    expect(list()).toBeNull();
+    expect(window.localStorage.getItem("rojak.history")).toBeNull();
+  });
+
+  it("shows five first, and the rest on request", () => {
+    store(...Array.from({ length: 7 }, (_, i) => saved(`${i}`, `text ${i}`, "好")));
+    render(<Translator />);
+    expect(screen.getAllByRole("button", { name: /^Delete text/ })).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 7" }));
+    expect(screen.getAllByRole("button", { name: /^Delete text/ })).toHaveLength(7);
   });
 });

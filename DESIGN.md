@@ -35,6 +35,7 @@ Radii: 14px cards, 10px controls, 9px segments, pills for badges. Shadows are so
 - **Top bar:** mark (jade tile with 中, `app/icons.tsx`), wordmark with "-to-" muted, theme toggle as an icon button.
 - **Segmented control:** two radio segments on a `--surface-2` track; the checked one lifts to `--surface`.
 - **Panes:** cards with a 3.75rem head (label left, count or Pinyin switch right) separated by a hairline; the result pane has a foot with the status and Copy.
+- **Recent translations:** one card under the panes; hairline rows with the Chinese first, then the source text and time, each cut to one line. Hidden when empty.
 - **Buttons:** primary (jade, full width on phones), secondary (surface with strong border), icon. 44px minimum height everywhere.
 - **Icons:** one drawn family, 24px grid, 1.75 stroke, round caps. No emoji or glyph icons.
 

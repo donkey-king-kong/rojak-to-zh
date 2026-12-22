@@ -25,7 +25,7 @@ Generic translators translate literally and misread Singlish. This one understan
 ## Operating Context
 
 - Flow: paste the source text, optionally add a context note ("texting my boss"), pick the target variety, translate, copy, then paste into WhatsApp/Telegram/email.
-- Password-protected personal tool; no accounts, no history (docs/adr/0004, 0007).
+- Password-protected personal tool; no accounts; recent translations are kept in the browser only (docs/adr/0004, 0007, 0010).
 - A translation takes a few seconds (LLM call, docs/adr/0006).
 
 ## Capabilities and Constraints
@@ -33,6 +33,7 @@ Generic translators translate literally and misread Singlish. This one understan
 - Inputs: source text (max 4,000 characters), optional context note, target variety (Mainland / Singapore/Malaysia; default Mainland, last choice remembered).
 - Output: one translation in simplified characters, with Hanyu Pinyin above the Chinese words (can be hidden; docs/adr/0008), plus a copy button that copies only the Chinese, and the US$ cost of that translation. No notes, no alternatives, no formality switch in v1.
 - Spending: the header shows the DeepSeek balance left; tapping it shows topped-up and free credit and the US$ spent from this device (resettable). DeepSeek has no spend-history API, so spend is priced per request (docs/adr/0009).
+- Recent translations: the last 30 on this device, to reopen, copy or delete.
 - Errors the UI must handle: wrong password, text too long, rate limited, translation failed.
 - UI language: English.
 - Terminology: follow GLOSSARY.md (Source text, Context note, Target variety, Kept English, Natural Chinese).
@@ -52,7 +53,7 @@ None yet. Must not fabricate users, testimonials or usage numbers.
 1. Paste to copy in as few steps as possible; translating is the only job.
 2. The output is what matters; the UI recedes around the source text and the result.
 3. Natural over literal: kept English and tone match are features, never shown as errors.
-4. Personal and private: nothing stored, nothing that implies an account or a public service.
+4. Personal and private: nothing stored on the server, nothing that implies an account or a public service.
 
 ## Accessibility & Inclusion
 
