@@ -33,6 +33,10 @@ const VARIETIES: { value: TargetVariety; label: string }[] = [
 const WARN_AT = 1800;
 const NOTE_WARN_AT = 240;
 const COPIED_MS = 2000;
+/** Past this many characters the result switches from sign size to reading size. */
+const LONG_RESULT_CHARS = 140;
+/** HTTP headers can only carry printable ASCII safely. */
+const HEADER_SAFE = /^[\x20-\x7E]+$/;
 
 const noopSubscribe = () => () => {};
 
@@ -67,7 +71,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ text: string; variety: TargetVariety } | null>(null);
   const [error, setError] = useState<Failure | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
   const formRef = useRef<HTMLFormElement>(null);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
@@ -98,6 +102,10 @@ function App() {
     event.preventDefault();
     const entered = String(new FormData(event.currentTarget).get("password") ?? "");
     if (entered === "") return;
+    if (!HEADER_SAFE.test(entered)) {
+      setGateMessage("Use only English letters, numbers and symbols.");
+      return;
+    }
     savePassword(entered);
     focusSourceNext.current = true;
     setGateMessage(null);
@@ -115,7 +123,7 @@ function App() {
     setLoading(true);
     setError(null);
     setResult(null);
-    setCopied(false);
+    setCopyState("idle");
     const outcome = await requestTranslation({
       password,
       sourceText,
@@ -144,10 +152,14 @@ function App() {
   async function copy() {
     if (!result) return;
     const ok = await copyText(result.text);
-    if (!ok) return;
-    setCopied(true);
     if (copiedTimer.current) clearTimeout(copiedTimer.current);
-    copiedTimer.current = setTimeout(() => setCopied(false), COPIED_MS);
+    if (!ok) {
+      // Stays until the next copy or translation, so it can be read.
+      setCopyState("failed");
+      return;
+    }
+    setCopyState("copied");
+    copiedTimer.current = setTimeout(() => setCopyState("idle"), COPIED_MS);
   }
 
   if (password === null) {
@@ -311,7 +323,10 @@ function App() {
                 </span>
               </h2>
             </div>
-            <p className="result" lang="zh-Hans">
+            <p
+              className={`result ${countChars(result.text) > LONG_RESULT_CHARS ? "result--long" : ""}`}
+              lang="zh-Hans"
+            >
               {result.text}
             </p>
             <div className="plate-foot">
@@ -319,7 +334,11 @@ function App() {
                 Copy translation
               </button>
               <span role="status" className="copied">
-                {copied ? "Copied" : ""}
+                {copyState === "copied"
+                  ? "Copied"
+                  : copyState === "failed"
+                    ? "Couldn't copy. Press and hold the text to copy it."
+                    : ""}
               </span>
             </div>
           </section>

@@ -43,6 +43,16 @@ describe("password gate", () => {
     expect(screen.queryByLabelText(/source text/i)).toBeNull();
   });
 
+  it("rejects a password that can't be sent in a header, without storing it", async () => {
+    const user = userEvent.setup();
+    render(<Translator />);
+    await user.type(screen.getByLabelText(/password/i), "密码123");
+    await user.click(screen.getByRole("button", { name: /unlock/i }));
+    expect(screen.getByRole("alert").textContent).toMatch(/only English letters/i);
+    expect(window.localStorage.getItem(PASSWORD_KEY)).toBeNull();
+    expect(screen.queryByLabelText(/source text/i)).toBeNull();
+  });
+
   it("stores the password on unlock and sends it with the first translation", async () => {
     const user = userEvent.setup();
     render(<Translator />);
@@ -207,6 +217,38 @@ describe("result", () => {
     await user.click(screen.getByRole("button", { name: /copy/i }));
     expect(writeText).toHaveBeenCalledWith("能打包吗？");
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/copied/i));
+  });
+
+  it("says so when copying fails", async () => {
+    unlocked();
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    Object.defineProperty(document, "execCommand", { value: () => false, configurable: true });
+    render(<Translator />);
+    setSource("Can tapau or not?");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("能打包吗？");
+    await user.click(screen.getByRole("button", { name: /copy/i }));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toMatch(/couldn't copy/i),
+    );
+  });
+
+  it("shows short results at sign size and long results at reading size", async () => {
+    unlocked();
+    const long = "我们这周末要做那个 app。".repeat(12);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ translation: "能打包吗？" }))
+      .mockResolvedValueOnce(jsonResponse({ translation: long }));
+    render(<Translator />);
+    setSource("Can tapau or not?");
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    const short = await screen.findByText("能打包吗？");
+    expect(short.className).not.toMatch(/result--long/);
+
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    const longResult = await screen.findByText(long);
+    expect(longResult.className).toMatch(/result--long/);
   });
 
   it("falls back to execCommand when the clipboard API is unavailable", async () => {

@@ -173,6 +173,7 @@ p {
 
 .plate-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
   margin-top: 1rem;
@@ -434,6 +435,12 @@ kbd {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: #fff;
+}
+
+/* Long results (emails, paragraphs) read at body size, not sign size. */
+.result--long {
+  font-size: 1.25rem;
+  line-height: 1.8;
 }
 
 .plate--loading {
