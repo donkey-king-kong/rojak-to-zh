@@ -8,7 +8,7 @@ import { translate } from "@/lib/translation/translate";
 // Leave room above the 90 s translation timeout so the 502 can be sent.
 export const maxDuration = 120;
 
-// A 4,000-character text with pinyin can take 20–40 s, twice if retried.
+// Long text comes back without pinyin (about 10–20 s); short text with it is a few seconds.
 const TIMEOUT_MS = 90_000;
 
 // Module-level so the (best-effort, per-instance) counts survive across requests.
@@ -16,8 +16,8 @@ const rateLimiter = createRateLimiter({ perMinute: 10, perDay: 200 });
 
 // Env is read inside these callbacks, per request, never at module load.
 const handler = createTranslateHandler({
-  translate: (input, { signal }) =>
-    translate(input, { chat: createChatClientFromEnv(process.env), signal }),
+  translate: (input, { signal, withPinyin }) =>
+    translate(input, { chat: createChatClientFromEnv(process.env), signal }, { withPinyin }),
   checkPassword: createPasswordChecker(() => process.env.APP_PASSWORD),
   price: (usage) => costUsd(process.env.LLM_MODEL ?? "", usage, new Date()),
   rateLimiter,

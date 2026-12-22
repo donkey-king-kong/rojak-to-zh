@@ -297,3 +297,18 @@ describe("translate: usage", () => {
     expect(await translate(input, { chat })).not.toHaveProperty("usage");
   });
 });
+
+describe("translate: without pinyin (long text)", () => {
+  it("asks for the Chinese only and makes no pinyin requests", async () => {
+    const prompts: ChatMessage[][] = [];
+    const chat: ChatClient = {
+      async complete(messages) {
+        prompts.push(messages);
+        return JSON.stringify({ translation: "好" });
+      },
+    };
+    expect(await translate(input, { chat }, { withPinyin: false })).toEqual({ translation: "好", segments: null });
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0][0].content).not.toContain('"segments"');
+  });
+});

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MissingConfigError } from "../translation/config";
 import { TranslationError } from "../translation/errors";
+import { LONG_SOURCE_CHARS } from "../translation/prompt";
 import type { TranslateInput } from "../translation/types";
 import { createRateLimiter } from "./rate-limiter";
 import {
@@ -405,5 +406,22 @@ describe("logging (ADR-0007)", () => {
     ]) {
       expect(dump).not.toContain(secret);
     }
+  });
+});
+
+describe("long text", () => {
+  it("asks for the Chinese only and says the pinyin comes later", async () => {
+    const seen: boolean[] = [];
+    const { handler } = setup({
+      translate: async (_input, options) => {
+        seen.push(options.withPinyin);
+        return { translation: "好", segments: null };
+      },
+    });
+    const long = await handler(req({ ...valid, sourceText: "a".repeat(LONG_SOURCE_CHARS + 1) }));
+    expect(await long.json()).toEqual({ translation: "好", pinyin: null, costUsd: null, pinyinLater: true });
+    const short = await handler(req({ ...valid, sourceText: "a".repeat(LONG_SOURCE_CHARS) }));
+    expect(await short.json()).toEqual({ translation: "好", pinyin: null, costUsd: null });
+    expect(seen).toEqual([false, true]);
   });
 });

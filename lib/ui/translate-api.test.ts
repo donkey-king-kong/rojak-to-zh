@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { formatCost, formatUsd, requestBalance, requestTranslation } from "./translate-api";
+import { formatCost, formatUsd, requestBalance, requestPinyin, requestTranslation } from "./translate-api";
 
 function stub(response: Response | Error) {
   return vi.fn(async () => {
@@ -33,7 +33,7 @@ describe("requestTranslation", () => {
       { ...base, contextNote: "texting a friend" },
       fetchMock as unknown as typeof fetch,
     );
-    expect(outcome).toEqual({ ok: true, translation: "你吃了吗？", pinyin, costUsd: null });
+    expect(outcome).toEqual({ ok: true, translation: "你吃了吗？", pinyin, costUsd: null, pinyinLater: false });
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/translate");
@@ -59,7 +59,7 @@ describe("requestTranslation", () => {
       base,
       stub(json({ translation: "好", pinyin })) as unknown as typeof fetch,
     );
-    expect(outcome).toEqual({ ok: true, translation: "好", pinyin: null, costUsd: null });
+    expect(outcome).toEqual({ ok: true, translation: "好", pinyin: null, costUsd: null, pinyinLater: false });
   });
 
   it("omits a blank context note", async () => {
@@ -166,6 +166,33 @@ describe("translation cost", () => {
     const fetchMock = stub(json({ translation: "好", pinyin: null, costUsd: given }));
     const outcome = await requestTranslation(base, fetchMock as unknown as typeof fetch);
     expect(outcome.ok && outcome.costUsd).toBe(expected);
+  });
+});
+
+describe("pinyin later", () => {
+  it("reads pinyinLater", async () => {
+    const fetchMock = stub(json({ translation: "好", pinyin: null, costUsd: null, pinyinLater: true }));
+    const outcome = await requestTranslation(base, fetchMock as unknown as typeof fetch);
+    expect(outcome.ok && outcome.pinyinLater).toBe(true);
+  });
+
+  it("POSTs the text to /api/pinyin with the password", async () => {
+    const pinyin = [{ text: "好", pinyin: "hǎo" }];
+    const fetchMock = stub(json({ pinyin, costUsd: 0.002 }));
+    expect(await requestPinyin("pw", "好", fetchMock as unknown as typeof fetch)).toEqual({ pinyin, costUsd: 0.002 });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/pinyin");
+    expect((init.headers as Record<string, string>)["x-app-password"]).toBe("pw");
+    expect(JSON.parse(init.body as string)).toEqual({ text: "好" });
+  });
+
+  it.each([
+    ["an error status", json({ error: { code: "rate_limited" } }, 429)],
+    ["a network error", new Error("offline")],
+    ["words that don't spell the text", json({ pinyin: [{ text: "坏", pinyin: "huài" }], costUsd: 0.001 })],
+  ])("gives no pinyin on %s", async (_name, response) => {
+    const outcome = await requestPinyin("pw", "好", stub(response) as unknown as typeof fetch);
+    expect(outcome.pinyin).toBeNull();
   });
 });
 

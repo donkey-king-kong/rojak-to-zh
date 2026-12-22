@@ -45,6 +45,7 @@ import {
   MAX_NOTE_CHARS,
   MAX_SOURCE_CHARS,
   requestBalance,
+  requestPinyin,
   requestTranslation,
   type BalanceOutcome,
   type TranslateOutcome,
@@ -249,6 +250,8 @@ function App() {
     pinyin: Segment[] | null;
     variety: TargetVariety;
     costUsd: number | null;
+    /** Long text: the Chinese is shown while its pinyin is still on the way. */
+    pinyinPending: boolean;
   } | null>(null);
   const [balance, setBalance] = useState<BalanceOutcome | null>(null);
   const [balanceTick, setBalanceTick] = useState(0);
@@ -261,6 +264,8 @@ function App() {
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const focusSourceNext = useRef(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Which translation is current, so late pinyin for an older one is dropped.
+  const runRef = useRef(0);
 
   useEffect(() => {
     if (password !== null && focusSourceNext.current) {
@@ -316,6 +321,7 @@ function App() {
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     if (!canSubmit || password === null) return;
+    const run = ++runRef.current;
     setLoading(true);
     setError(null);
     setResult(null);
@@ -326,13 +332,37 @@ function App() {
       contextNote,
       targetVariety: variety,
     });
+    if (run !== runRef.current) return;
     setLoading(false);
     if (outcome.ok) {
-      setResult({ text: outcome.translation, pinyin: outcome.pinyin, variety, costUsd: outcome.costUsd });
-      if (outcome.costUsd !== null) {
-        setSpent(addSpent(outcome.costUsd, new Date().toISOString().slice(0, 10)));
+      const today = () => new Date().toISOString().slice(0, 10);
+      setResult({
+        text: outcome.translation,
+        pinyin: outcome.pinyin,
+        variety,
+        costUsd: outcome.costUsd,
+        pinyinPending: outcome.pinyinLater,
+      });
+      if (outcome.costUsd !== null) setSpent(addSpent(outcome.costUsd, today()));
+      if (!outcome.pinyinLater) {
+        setBalanceTick((n) => n + 1);
+        return;
       }
+      const later = await requestPinyin(password, outcome.translation);
+      if (later.costUsd !== null) setSpent(addSpent(later.costUsd, today()));
       setBalanceTick((n) => n + 1);
+      if (run !== runRef.current) return;
+      setResult((current) =>
+        current && {
+          ...current,
+          pinyin: later.pinyin,
+          pinyinPending: false,
+          costUsd:
+            current.costUsd === null && later.costUsd === null
+              ? null
+              : (current.costUsd ?? 0) + (later.costUsd ?? 0),
+        },
+      );
     } else if (outcome.code === "wrong_password") {
       clearPassword();
       setGateMessage(outcome.message);
@@ -587,7 +617,9 @@ function App() {
               >
                 {result.pinyin && showPinyin ? <Ruby segments={result.pinyin} /> : result.text}
               </p>
-              {result.pinyin ? null : (
+              {result.pinyinPending ? (
+                <p className="muted small pinyin-pending">Adding pinyin…</p>
+              ) : result.pinyin ? null : (
                 <p className="muted small">Pinyin unavailable for this one.</p>
               )}
             </div>

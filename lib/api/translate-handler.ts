@@ -1,5 +1,6 @@
 import { MissingConfigError } from "../translation/config";
 import { TranslationError, type FailureReason } from "../translation/errors";
+import { LONG_SOURCE_CHARS } from "../translation/prompt";
 import type { RateLimiter } from "./rate-limiter";
 import type { TargetVariety, TranslateInput, Translation, Usage } from "../translation/types";
 
@@ -21,7 +22,8 @@ export type LogReason = FailureReason | "missing_app_password" | `missing_${stri
 export type LogEntry = { status: number; code?: string; reason?: LogReason; ms: number };
 
 export type TranslateHandlerDeps = {
-  translate(input: TranslateInput, options: { signal: AbortSignal }): Promise<Translation>;
+  /** `withPinyin: false` for long text: the Chinese only, pinyin from /api/pinyin afterwards. */
+  translate(input: TranslateInput, options: { signal: AbortSignal; withPinyin: boolean }): Promise<Translation>;
   /** Returns whether `given` matches. May throw ServerMisconfiguredError. */
   checkPassword(given: string): boolean;
   /** The USD cost of `usage`, or null when the model's prices are unknown. */
@@ -81,7 +83,7 @@ function parseBody(body: unknown): Parsed {
   };
 }
 
-function clientKey(request: Request): string {
+export function clientKey(request: Request): string {
   const first = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return first || "unknown";
 }
@@ -143,16 +145,22 @@ export function createTranslateHandler(deps: TranslateHandlerDeps) {
         { once: true },
       );
     });
+    const withPinyin = length(parsed.input.sourceText) <= LONG_SOURCE_CHARS;
     try {
       const { translation, segments, usage } = await Promise.race([
-        deps.translate(parsed.input, { signal }),
+        deps.translate(parsed.input, { signal, withPinyin }),
         aborted,
       ]);
       if (typeof translation !== "string" || translation === "") {
         return fail("translation_failed", {}, "empty_output");
       }
       const costUsd = usage ? deps.price(usage) : null;
-      return respond(200, { translation, pinyin: segments, costUsd });
+      return respond(200, {
+        translation,
+        pinyin: segments,
+        costUsd,
+        ...(!withPinyin && { pinyinLater: true }),
+      });
     } catch (error) {
       // A missing LLM_* variable is a deploy mistake, not a passing failure.
       if (error instanceof MissingConfigError) {
