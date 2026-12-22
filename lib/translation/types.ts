@@ -1,9 +1,15 @@
 export type TargetVariety = "mainland" | "sg-my";
 
+/** A register the owner asks for. Absent means: match the source text (ADR-0012). */
+export type Formality = "casual" | "polite";
+export const FORMALITIES: readonly Formality[] = ["casual", "polite"];
+export const isFormality = (value: unknown): value is Formality => FORMALITIES.includes(value as Formality);
+
 export type TranslateInput = {
   sourceText: string;
   contextNote?: string;
   targetVariety: TargetVariety;
+  formality?: Formality;
   /** English words the owner always wants kept, or always translated (ADR-0011). */
   keepWords?: string[];
   translateWords?: string[];

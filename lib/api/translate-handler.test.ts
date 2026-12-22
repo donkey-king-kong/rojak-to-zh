@@ -441,3 +441,13 @@ describe("word lists", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("formality", () => {
+  it("passes a known register on and rejects any other", async () => {
+    const { handler, calls } = setup();
+    await handler(req({ ...valid, formality: "polite" }));
+    expect(calls[0].input).toEqual({ ...valid, formality: "polite" });
+    expect((await handler(req({ ...valid, formality: "royal" }))).status).toBe(400);
+    expect(calls).toHaveLength(1);
+  });
+});

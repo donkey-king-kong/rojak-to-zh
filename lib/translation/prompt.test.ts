@@ -143,3 +143,14 @@ describe("buildPrompt word lists", () => {
     expect(user.match(/<\/keep_english>/g)).toHaveLength(1);
   });
 });
+
+describe("buildPrompt formality", () => {
+  it("adds the register asked for, overriding tone matching", () => {
+    expect(system({ ...base, formality: "polite" })).toMatch(/asked for polite Chinese.*replaces the tone matching in rule 4/i);
+    expect(system({ ...base, formality: "casual" })).toMatch(/asked for casual Chinese.*replaces rule 4/i);
+  });
+
+  it("changes nothing by default", () => {
+    expect(system(base)).not.toMatch(/^Register:/m);
+  });
+});

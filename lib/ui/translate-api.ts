@@ -1,5 +1,5 @@
 import { validateSegments } from "../translation/segments";
-import type { Segment, TargetVariety } from "../translation/types";
+import type { Formality, Segment, TargetVariety } from "../translation/types";
 
 export const MAX_SOURCE_CHARS = 4000;
 export const MAX_NOTE_CHARS = 300;
@@ -19,6 +19,7 @@ export type TranslateRequest = {
   sourceText: string;
   contextNote?: string;
   targetVariety: TargetVariety;
+  formality?: Formality;
   keepWords?: string[];
   translateWords?: string[];
 };
@@ -91,6 +92,7 @@ export async function requestTranslation(
         sourceText: request.sourceText,
         ...(note !== undefined && { contextNote: note }),
         targetVariety: request.targetVariety,
+        ...(request.formality && { formality: request.formality }),
         ...(request.keepWords?.length && { keepWords: request.keepWords }),
         ...(request.translateWords?.length && { translateWords: request.translateWords }),
       }),

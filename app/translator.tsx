@@ -56,11 +56,17 @@ import {
   type BalanceOutcome,
   type TranslateOutcome,
 } from "../lib/ui/translate-api";
-import type { Segment, TargetVariety } from "../lib/translation/types";
+import type { Formality, Segment, TargetVariety } from "../lib/translation/types";
 
 const VARIETIES: { value: TargetVariety; label: string }[] = [
   { value: "mainland", label: "Mainland" },
   { value: "sg-my", label: "Singapore/Malaysia" },
+];
+
+const FORMALITY_OPTIONS: { value: Formality | undefined; label: string }[] = [
+  { value: undefined, label: "Match text" },
+  { value: "casual", label: "Casual" },
+  { value: "polite", label: "Polite" },
 ];
 
 const WARN_AT = 3800;
@@ -264,6 +270,8 @@ function App() {
   const [variety, setVariety] = useState<TargetVariety>(() => loadVariety());
   const [sourceText, setSourceText] = useState("");
   const [contextNote, setContextNote] = useState("");
+  // Belongs to the message, so unlike the variety it is not remembered.
+  const [formality, setFormality] = useState<Formality | undefined>();
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{
     text: string;
@@ -357,6 +365,7 @@ function App() {
       sourceText,
       contextNote,
       targetVariety: variety,
+      formality,
       keepWords: words.keep,
       translateWords: words.translate,
     });
@@ -380,7 +389,7 @@ function App() {
         costUsd: costs.length ? costs.reduce((a, b) => a + b, 0) : null,
       };
       setResult(translated);
-      setHistory(addHistory({ at: Date.now(), sourceText, contextNote, ...translated }));
+      setHistory(addHistory({ at: Date.now(), sourceText, contextNote, formality, ...translated }));
       return;
     }
     setLoading(false);
@@ -398,6 +407,7 @@ function App() {
     setSourceText(entry.sourceText);
     setContextNote(entry.contextNote);
     setVariety(entry.variety);
+    setFormality(entry.formality);
     setResult({ text: entry.text, pinyin: entry.pinyin, variety: entry.variety, costUsd: entry.costUsd });
     setError(null);
     setCopyState("idle");
@@ -590,6 +600,23 @@ function App() {
                 ? `${noteCount} / ${MAX_NOTE_CHARS}`
                 : ""}
           </p>
+          <fieldset className="tone">
+            <legend className="label label--small">Tone</legend>
+            <div className="segmented segmented--three">
+              {FORMALITY_OPTIONS.map((f) => (
+                <label key={f.label} className="segment">
+                  <input
+                    type="radio"
+                    name="formality"
+                    value={f.value ?? "auto"}
+                    checked={formality === f.value}
+                    onChange={() => setFormality(f.value)}
+                  />
+                  <span>{f.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </div>
       </section>
 
