@@ -768,8 +768,9 @@ kbd {
   font-weight: 400;
 }
 
-/* Pinyin sits above each word; the extra leading is its room. */
+/* Pinyin sits above each character; the extra leading is its room. */
 .result--ruby {
+  --reading: max(0.75rem, 0.44em); /* never under 12px */
   line-height: 2.2;
 }
 
@@ -777,18 +778,27 @@ kbd {
   line-height: 2.35;
 }
 
-.result ruby {
-  ruby-align: center;
+/* The character keeps its own width and the reading overhangs it. Only where
+   two readings would touch does the first make room: see ruby-spacing.ts. */
+.ruby {
+  position: relative;
+  margin-inline-end: max(0px, var(--need, 0) * var(--reading) - var(--have, 0) * 1em);
+  white-space: nowrap; /* keeps a merged 儿 under its syllable */
 }
 
-.result rt {
+.reading {
+  position: absolute;
+  bottom: calc(100% - 0.15em);
+  left: 50%;
+  transform: translateX(-50%);
   font-family: var(--font-ui);
-  font-size: max(0.75rem, 0.44em); /* never under 12px */
+  font-size: var(--reading);
   font-weight: 500;
-  letter-spacing: 0.01em;
+  /* Narrow, so fewer readings need extra room. Fonts without widths ignore it. */
+  font-stretch: 75%;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   color: var(--ruby);
-  padding-inline: 0.08em; /* keeps one syllable clear of the next */
   /* A press-and-hold or drag selection picks up the Chinese only. */
   -webkit-user-select: none;
   user-select: none;

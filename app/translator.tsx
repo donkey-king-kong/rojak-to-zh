@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -11,6 +12,7 @@ import {
 } from "react";
 import { copyText } from "../lib/ui/clipboard";
 import { rubyUnits } from "../lib/ui/ruby";
+import { spaceReadings } from "../lib/ui/ruby-spacing";
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -221,18 +223,32 @@ function ThemeToggle() {
   );
 }
 
-/** The translation with each syllable over its own character. */
+/**
+ * The translation with each syllable over its own character. Plain spans, not
+ * <ruby>: a ruby box grows to fit its reading, which pulls the characters apart.
+ */
 function Ruby({ segments }: { segments: Segment[] }) {
-  return rubyUnits(segments).map(({ text, rt }, i) =>
-    rt === null ? (
-      text
-    ) : (
-      <ruby key={i}>
-        {text}
-        {/* Screen readers read the Chinese once, without the pinyin. */}
-        <rt aria-hidden="true">{rt}</rt>
-      </ruby>
-    ),
+  const root = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (root.current) spaceReadings(root.current);
+  }, [segments]);
+
+  return (
+    <span ref={root}>
+      {rubyUnits(segments).map(({ text, rt }, i) =>
+        rt === null ? (
+          text
+        ) : (
+          <span key={i} className="ruby">
+            {text}
+            {/* Screen readers read the Chinese once, without the pinyin. */}
+            <span className="reading" aria-hidden="true">
+              {rt}
+            </span>
+          </span>
+        ),
+      )}
+    </span>
   );
 }
 
