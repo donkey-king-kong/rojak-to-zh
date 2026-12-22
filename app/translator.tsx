@@ -250,8 +250,6 @@ function App() {
     pinyin: Segment[] | null;
     variety: TargetVariety;
     costUsd: number | null;
-    /** Long text: the Chinese is shown while its pinyin is still on the way. */
-    pinyinPending: boolean;
   } | null>(null);
   const [balance, setBalance] = useState<BalanceOutcome | null>(null);
   const [balanceTick, setBalanceTick] = useState(0);
@@ -333,37 +331,28 @@ function App() {
       targetVariety: variety,
     });
     if (run !== runRef.current) return;
-    setLoading(false);
     if (outcome.ok) {
       const today = () => new Date().toISOString().slice(0, 10);
-      setResult({
-        text: outcome.translation,
-        pinyin: outcome.pinyin,
-        variety,
-        costUsd: outcome.costUsd,
-        pinyinPending: outcome.pinyinLater,
-      });
-      if (outcome.costUsd !== null) setSpent(addSpent(outcome.costUsd, today()));
-      if (!outcome.pinyinLater) {
-        setBalanceTick((n) => n + 1);
-        return;
-      }
-      const later = await requestPinyin(password, outcome.translation);
-      if (later.costUsd !== null) setSpent(addSpent(later.costUsd, today()));
+      // Long text: keep the skeleton until its pinyin is ready too, so the
+      // result appears once, complete.
+      const later = outcome.pinyinLater
+        ? await requestPinyin(password, outcome.translation)
+        : { pinyin: outcome.pinyin, costUsd: null };
+      const costs = [outcome.costUsd, later.costUsd].filter((c): c is number => c !== null);
+      for (const cost of costs) setSpent(addSpent(cost, today()));
       setBalanceTick((n) => n + 1);
       if (run !== runRef.current) return;
-      setResult((current) =>
-        current && {
-          ...current,
-          pinyin: later.pinyin,
-          pinyinPending: false,
-          costUsd:
-            current.costUsd === null && later.costUsd === null
-              ? null
-              : (current.costUsd ?? 0) + (later.costUsd ?? 0),
-        },
-      );
-    } else if (outcome.code === "wrong_password") {
+      setLoading(false);
+      setResult({
+        text: outcome.translation,
+        pinyin: later.pinyin,
+        variety,
+        costUsd: costs.length ? costs.reduce((a, b) => a + b, 0) : null,
+      });
+      return;
+    }
+    setLoading(false);
+    if (outcome.code === "wrong_password") {
       clearPassword();
       setGateMessage(outcome.message);
       setPassword(null);
@@ -617,9 +606,7 @@ function App() {
               >
                 {result.pinyin && showPinyin ? <Ruby segments={result.pinyin} /> : result.text}
               </p>
-              {result.pinyinPending ? (
-                <p className="muted small pinyin-pending">Adding pinyin…</p>
-              ) : result.pinyin ? null : (
+              {result.pinyin ? null : (
                 <p className="muted small">Pinyin unavailable for this one.</p>
               )}
             </div>
