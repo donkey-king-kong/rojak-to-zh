@@ -69,6 +69,7 @@ describe("buildPrompt", () => {
     for (const c of ["得", "长", "空", "还", "了", "行", "觉", "便", "只", "重", "一", "不"])
       expect(sys).toContain(c);
     expect(sys).toMatch(/never change/i);
+    expect(sys).toMatch(/contains a Chinese character has pinyin, never null/i);
   });
 
   it("gives variety-specific guidance", () => {

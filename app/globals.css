@@ -788,7 +788,7 @@ kbd {
   letter-spacing: 0.01em;
   line-height: 1.2;
   color: var(--ruby);
-  padding-inline: 0.15em; /* keeps one word's pinyin clear of the next */
+  padding-inline: 0.08em; /* keeps one syllable clear of the next */
   /* A press-and-hold or drag selection picks up the Chinese only. */
   -webkit-user-select: none;
   user-select: none;
@@ -940,5 +940,12 @@ kbd {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* On a phone the selector just above already names the variety. */
+@media (max-width: 30rem) {
+  .pane--result .badge {
+    display: none;
   }
 }

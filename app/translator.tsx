@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { copyText } from "../lib/ui/clipboard";
+import { rubyUnits } from "../lib/ui/ruby";
 import {
   AlertIcon,
   ArrowRightIcon,
@@ -104,16 +105,16 @@ function ThemeToggle() {
   );
 }
 
-/** The translation with its pinyin over each Chinese word. */
+/** The translation with each syllable over its own character. */
 function Ruby({ segments }: { segments: Segment[] }) {
-  return segments.map(({ text, pinyin }, i) =>
-    pinyin === null ? (
+  return rubyUnits(segments).map(({ text, rt }, i) =>
+    rt === null ? (
       text
     ) : (
       <ruby key={i}>
         {text}
         {/* Screen readers read the Chinese once, without the pinyin. */}
-        <rt aria-hidden="true">{pinyin}</rt>
+        <rt aria-hidden="true">{rt}</rt>
       </ruby>
     ),
   );
