@@ -1,0 +1,137 @@
+import { describe, expect, it, vi } from "vitest";
+import { requestTranslation } from "./translate-api";
+
+function stub(response: Response | Error) {
+  return vi.fn(async () => {
+    if (response instanceof Error) throw response;
+    return response;
+  });
+}
+
+function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
+}
+
+const base = {
+  password: "pw",
+  sourceText: "Eat already?",
+  targetVariety: "mainland",
+} as const;
+
+describe("requestTranslation", () => {
+  it("POSTs the body with the password header and returns the translation", async () => {
+    const fetchMock = stub(json({ translation: "你吃了吗？" }));
+    const outcome = await requestTranslation(
+      { ...base, contextNote: "texting a friend" },
+      fetchMock as unknown as typeof fetch,
+    );
+    expect(outcome).toEqual({ ok: true, translation: "你吃了吗？" });
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/translate");
+    expect(init.method).toBe("POST");
+    const headers = init.headers as Record<string, string>;
+    expect(headers["x-app-password"]).toBe("pw");
+    expect(headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(init.body as string)).toEqual({
+      sourceText: "Eat already?",
+      contextNote: "texting a friend",
+      targetVariety: "mainland",
+    });
+  });
+
+  it("omits a blank context note", async () => {
+    const fetchMock = stub(json({ translation: "好" }));
+    await requestTranslation(
+      { ...base, contextNote: "   " },
+      fetchMock as unknown as typeof fetch,
+    );
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(JSON.parse(init.body as string)).not.toHaveProperty("contextNote");
+  });
+
+  it.each([
+    ["wrong_password", 401, "That password isn't right. Please try again."],
+    ["invalid_input", 400, "Please enter some text and choose a target variety."],
+    ["text_too_long", 413, "That text is too long. Please shorten it and try again."],
+    ["translation_failed", 502, "The translation didn't work. Please try again."],
+    ["server_misconfigured", 500, "The server isn't set up correctly."],
+    ["rate_limited", 429, "Too many requests. Please wait a moment and try again."],
+  ] as const)("maps %s with the server's message", async (code, status, message) => {
+    const outcome = await requestTranslation(
+      base,
+      stub(json({ error: { code, message } }, status)) as unknown as typeof fetch,
+    );
+    expect(outcome).toEqual({ ok: false, code, message });
+  });
+
+  it("parses Retry-After on rate_limited", async () => {
+    const outcome = await requestTranslation(
+      base,
+      stub(
+        json({ error: { code: "rate_limited", message: "Slow down." } }, 429, {
+          "Retry-After": "42",
+        }),
+      ) as unknown as typeof fetch,
+    );
+    expect(outcome).toEqual({
+      ok: false,
+      code: "rate_limited",
+      message: "Slow down.",
+      retryAfterSeconds: 42,
+    });
+  });
+
+  it.each([["abc"], [""], ["-5"], ["0"]])(
+    "ignores an invalid Retry-After (%j)",
+    async (value) => {
+      const outcome = await requestTranslation(
+        base,
+        stub(
+          json({ error: { code: "rate_limited", message: "m" } }, 429, {
+            "Retry-After": value,
+          }),
+        ) as unknown as typeof fetch,
+      );
+      expect(outcome).toMatchObject({ ok: false, code: "rate_limited" });
+      expect(outcome).not.toHaveProperty("retryAfterSeconds");
+    },
+  );
+
+  it("reports a network failure with its own message", async () => {
+    const outcome = await requestTranslation(
+      base,
+      stub(new TypeError("Failed to fetch")) as unknown as typeof fetch,
+    );
+    expect(outcome).toEqual({
+      ok: false,
+      code: "network",
+      message: "Can't reach the server. Check your connection.",
+    });
+  });
+
+  it("falls back by status when the error body is not the contract shape", async () => {
+    const outcome = await requestTranslation(
+      base,
+      stub(new Response("<html>Too Large</html>", { status: 413 })) as unknown as typeof fetch,
+    );
+    expect(outcome).toMatchObject({ ok: false, code: "text_too_long" });
+    if (!outcome.ok) expect(outcome.message.length).toBeGreaterThan(0);
+  });
+
+  it("returns an unknown error for an unexpected status or a bad success body", async () => {
+    const odd = await requestTranslation(
+      base,
+      stub(new Response("nope", { status: 503 })) as unknown as typeof fetch,
+    );
+    expect(odd).toMatchObject({ ok: false, code: "unknown" });
+    const bad = await requestTranslation(
+      base,
+      stub(json({ nothing: true })) as unknown as typeof fetch,
+    );
+    expect(bad).toMatchObject({ ok: false, code: "unknown" });
+  });
+});
