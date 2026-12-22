@@ -16,6 +16,10 @@ Skill names in this repo: use `to-spec` (formerly `to-prd`) and `to-tickets` (fo
 
 Never work on `main`. New work goes on a feature branch (`feat/…`, `fix/…`, `chore/…`). When the owner says "go" or "proceed", follow the `pr` skill: commit, push the branch, open a PR assigned to `donkey-king-kong`, and merge it into main, all without asking.
 
+Commit messages and PR titles use `type: subject` (Conventional Commits): `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `style`, `perf`, `ci` or `build`, then a lowercase imperative subject, e.g. `fix: keep pinyin over each character`. The squash-merge commit on main uses the same format with `(#N)` appended.
+
+No AI attribution anywhere: no `Co-authored-by` trailers for Claude or any AI, and no "Generated with Claude Code" lines in commits, PR bodies or comments.
+
 ## Agent skills
 
 ### Issue tracker
