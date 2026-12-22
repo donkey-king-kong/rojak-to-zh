@@ -130,7 +130,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 
 Accounts, history, user word lists, formality switch, alternatives or notes, traditional characters, other front ends (extension, mobile, bot), and a shared rate-limit store.
 
-Added after v1: recent translations, in the browser only (ADR-0010); word lists (ADR-0011); formality switch (ADR-0012).
+Added after v1: recent translations, in the browser only (ADR-0010); word lists (ADR-0011); formality switch (ADR-0012); Mac menu bar app (ADR-0013).
 
 ## Owner checklist (manual, not code)
 
