@@ -41,14 +41,16 @@ Check the current base URL and model ID against DeepSeek's official API docs at 
 Request headers: `x-app-password: <password>`. Body:
 
 ```json
-{ "sourceText": "string, 1–2000 chars", "contextNote": "string, optional, ≤ 300 chars", "targetVariety": "mainland | sg-my" }
+{ "sourceText": "string, 1–4000 chars", "contextNote": "string, optional, ≤ 300 chars", "targetVariety": "mainland | sg-my" }
 ```
 
 Success `200`:
 
 ```json
-{ "translation": "string", "pinyin": [{ "text": "我们", "pinyin": "wǒ men" }, { "text": "。", "pinyin": null }] }
+{ "translation": "string", "pinyin": [{ "text": "我们", "pinyin": "wǒ men" }, { "text": "。", "pinyin": null }], "costUsd": 0.0011 }
 ```
+
+`costUsd` is the provider cost of this request in US$, retries included, from the reported token usage and the model's prices (ADR-0009); `null` when the provider reports no usage or the model's prices are unknown.
 
 `pinyin` is a list of word segments whose `text` values join to exactly `translation` (spacing is taken from the translation). A segment's `pinyin` is `null` when it has no Chinese characters, or when the model's pinyin for that word was malformed. The whole `pinyin` field is `null` when the segments don't spell the translation or no word has pinyin (ADR-0008); the translation is still returned.
 
@@ -58,10 +60,20 @@ Errors, as `{ "error": { "code": "...", "message": "..." } }`:
 |---|---|---|
 | 401 | `wrong_password` | Missing or wrong password (use a constant-time compare) |
 | 400 | `invalid_input` | Bad JSON, empty source text, unknown variety |
-| 413 | `text_too_long` | Source text over 2,000 chars or context note over 300 |
+| 413 | `text_too_long` | Source text over 4,000 chars or context note over 300 |
 | 429 | `rate_limited` | Over the limit (best-effort in-memory, per IP: 10/min, 200/day). Includes a `Retry-After` header in seconds. Checked before the password. |
 | 500 | `server_misconfigured` | `APP_PASSWORD` or an `LLM_*` variable is not set on the server (fails closed; nothing is translated) |
-| 502 | `translation_failed` | Provider error, timeout (~60 s), empty output, or a reply that is not the expected JSON (retried once) |
+| 502 | `translation_failed` | Provider error, timeout (~90 s), empty output, or a reply that is not the expected JSON (retried once) |
+
+`GET /api/balance` (ADR-0009)
+
+Request headers: `x-app-password: <password>`. Reads the provider account balance with the server's key. Success `200`:
+
+```json
+{ "available": true, "balances": [{ "currency": "USD", "total": 4.82, "granted": 0.5, "toppedUp": 4.32 }] }
+```
+
+Errors use the same shape: `429 rate_limited` (20/min, 500/day per IP, before the password), `401 wrong_password`, `500 server_misconfigured`, `502 balance_unavailable` (provider unreachable, non-200 or unexpected reply; ~10 s timeout).
 
 Never log the source text, the context note or translations (ADR-0007). Log only the status code, error code, latency and, for 500/502, a `reason` from a fixed list (e.g. `missing_LLM_MODEL`, `timeout`, `provider_status_401`) so a bad deploy can be debugged.
 
@@ -83,7 +95,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 
 ## Browser storage
 
-`localStorage` holds only these, never the source text, context note, translation or pinyin (ADR-0007):
+`localStorage` holds only these, never the source text, context note, translation or pinyin (ADR-0007, 0009):
 
 | Key | Holds |
 |---|---|
@@ -91,6 +103,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 | `rojak.variety` | Last target variety |
 | `rojak.showPinyin` | `off` when pinyin is hidden (a preference; shown by default) |
 | `rojak.theme` | `light` or `dark` once the theme toggle is used (a preference; follows the device setting until then) |
+| `rojak.spent` | `{ "usd": number, "since": "YYYY-MM-DD" }`: US$ spent on translations from this device, until reset |
 
 ## Milestones (each one is a PR)
 

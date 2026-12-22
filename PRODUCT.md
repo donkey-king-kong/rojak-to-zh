@@ -30,8 +30,9 @@ Generic translators translate literally and misread Singlish. This one understan
 
 ## Capabilities and Constraints
 
-- Inputs: source text (max about 2,000 characters), optional context note, target variety (Mainland / Singapore/Malaysia; default Mainland, last choice remembered).
-- Output: one translation in simplified characters, with Hanyu Pinyin above the Chinese words (can be hidden; docs/adr/0008), plus a copy button that copies only the Chinese. No notes, no alternatives, no formality switch in v1.
+- Inputs: source text (max 4,000 characters), optional context note, target variety (Mainland / Singapore/Malaysia; default Mainland, last choice remembered).
+- Output: one translation in simplified characters, with Hanyu Pinyin above the Chinese words (can be hidden; docs/adr/0008), plus a copy button that copies only the Chinese, and the US$ cost of that translation. No notes, no alternatives, no formality switch in v1.
+- Spending: the header shows the DeepSeek balance left; tapping it shows topped-up and free credit and the US$ spent from this device (resettable). DeepSeek has no spend-history API, so spend is priced per request (docs/adr/0009).
 - Errors the UI must handle: wrong password, text too long, rate limited, translation failed.
 - UI language: English.
 - Terminology: follow GLOSSARY.md (Source text, Context note, Target variety, Kept English, Natural Chinese).

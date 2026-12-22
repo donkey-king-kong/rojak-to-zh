@@ -1,7 +1,7 @@
 import { TranslationError } from "./errors";
 import { buildPrompt } from "./prompt";
 import { validateSegments } from "./segments";
-import type { ChatClient, TranslateInput, Translation } from "./types";
+import type { ChatClient, TranslateInput, Translation, Usage } from "./types";
 
 const FENCE = /^```[^\n]*\n([\s\S]*?)\n?```$/;
 const QUOTE_PAIRS: [string, string][] = [
@@ -53,29 +53,38 @@ export async function translate(
   deps: { chat: ChatClient; signal?: AbortSignal },
 ): Promise<Translation> {
   const messages = buildPrompt(input);
+  let usage: Usage | undefined;
+  const onUsage = (u: Usage) => {
+    usage = {
+      inputCacheHit: (usage?.inputCacheHit ?? 0) + u.inputCacheHit,
+      inputCacheMiss: (usage?.inputCacheMiss ?? 0) + u.inputCacheMiss,
+      output: (usage?.output ?? 0) + u.output,
+    };
+  };
+  const withUsage = (t: Translation): Translation => (usage ? { ...t, usage } : t);
   // A translation that came without segments, kept in case the retry goes worse.
   let fallback: Translation | undefined;
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     let raw: string;
     try {
-      raw = await deps.chat.complete(messages, { signal: deps.signal });
+      raw = await deps.chat.complete(messages, { signal: deps.signal, onUsage });
     } catch (error) {
-      if (fallback) return fallback;
+      if (fallback) return withUsage(fallback);
       throw error;
     }
     const reply = parseReply(raw);
     if (!reply) continue;
     const translation = stripQuotes(reply.translation);
     if (!translation) {
-      if (fallback) return fallback;
+      if (fallback) return withUsage(fallback);
       throw new TranslationError("The model returned an empty translation.", "empty_output");
     }
     if (!Array.isArray(reply.segments)) {
       fallback = { translation, segments: null };
       continue;
     }
-    return { translation, segments: validateSegments(translation, reply.segments) };
+    return withUsage({ translation, segments: validateSegments(translation, reply.segments) });
   }
-  if (fallback) return fallback;
+  if (fallback) return withUsage(fallback);
   throw new TranslationError("The model did not return the expected JSON.", "bad_response");
 }

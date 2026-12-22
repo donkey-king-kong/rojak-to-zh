@@ -22,6 +22,7 @@ function setup(overrides: Partial<TranslateHandlerDeps> = {}) {
       return { translation: "你好", segments: [{ text: "你好", pinyin: "nǐ hǎo" }] };
     },
     checkPassword: (given) => given === PASSWORD,
+    price: () => null,
     rateLimiter: createRateLimiter({ perMinute: 10, perDay: 200 }),
     now: () => clock.t,
     log: (entry) => logs.push(entry),
@@ -59,6 +60,7 @@ describe("success", () => {
     expect(await res.json()).toEqual({
       translation: "你好",
       pinyin: [{ text: "你好", pinyin: "nǐ hǎo" }],
+      costUsd: null,
     });
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(res.headers.get("Content-Type")).toMatch(/application\/json/);
@@ -86,7 +88,30 @@ describe("pinyin", () => {
     });
     const res = await handler(req(valid));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ translation: "好", pinyin: null });
+    expect(await res.json()).toEqual({ translation: "好", pinyin: null, costUsd: null });
+  });
+});
+
+describe("cost", () => {
+  const usage = { inputCacheHit: 100, inputCacheMiss: 20, output: 30 };
+
+  it("prices the translation's token usage", async () => {
+    const priced: unknown[] = [];
+    const { handler } = setup({
+      translate: async () => ({ translation: "好", segments: null, usage }),
+      price: (u) => (priced.push(u), 0.0012),
+    });
+    const body = await (await handler(req(valid))).json();
+    expect(body.costUsd).toBe(0.0012);
+    expect(priced).toEqual([usage]);
+  });
+
+  it("returns costUsd null when the provider reported no usage", async () => {
+    const { handler } = setup({
+      translate: async () => ({ translation: "好", segments: null }),
+      price: () => 1,
+    });
+    expect((await (await handler(req(valid))).json()).costUsd).toBeNull();
   });
 });
 
@@ -141,9 +166,9 @@ describe("validation", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("returns 413 text_too_long for source text over 2000 code points", async () => {
+  it("returns 413 text_too_long for source text over 4000 code points", async () => {
     const { handler, calls } = setup();
-    const res = await handler(req({ ...valid, sourceText: "a".repeat(2001) }));
+    const res = await handler(req({ ...valid, sourceText: "a".repeat(4001) }));
     expect(res.status).toBe(413);
     expect((await errorOf(res)).code).toBe("text_too_long");
     expect(calls).toHaveLength(0);
@@ -158,10 +183,10 @@ describe("validation", () => {
 
   it("counts Unicode code points, not UTF-16 units", async () => {
     const { handler } = setup();
-    // 2000 astral characters are 4000 UTF-16 units but exactly 2000 code points.
-    const ok = await handler(req({ ...valid, sourceText: "😀".repeat(2000) }));
+    // 4000 astral characters are 8000 UTF-16 units but exactly 4000 code points.
+    const ok = await handler(req({ ...valid, sourceText: "😀".repeat(4000) }));
     expect(ok.status).toBe(200);
-    const tooLong = await handler(req({ ...valid, sourceText: "😀".repeat(2001) }));
+    const tooLong = await handler(req({ ...valid, sourceText: "😀".repeat(4001) }));
     expect(tooLong.status).toBe(413);
     const note = await handler(req({ ...valid, contextNote: "😀".repeat(300) }));
     expect(note.status).toBe(200);
@@ -339,7 +364,7 @@ describe("logging (ADR-0007)", () => {
       },
     });
     await handler(req("{", {}, true));
-    await handler(req({ ...valid, sourceText: "a".repeat(3000) }));
+    await handler(req({ ...valid, sourceText: "a".repeat(5000) }));
     await handler(req(valid));
     expect(logs.map((l) => [l.status, l.code])).toEqual([
       [400, "invalid_input"],

@@ -60,6 +60,13 @@ export const LockIcon = () => (
   </Icon>
 );
 
+export const WalletIcon = () => (
+  <Icon>
+    <path d="M18.5 7.5V6a2 2 0 0 0-2-2h-10a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h12a2 2 0 0 0 2-2v-8.5a2 2 0 0 0-2-2h-15" />
+    <circle cx="16.25" cy="13.25" r="1" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
 export const AlertIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="9" />

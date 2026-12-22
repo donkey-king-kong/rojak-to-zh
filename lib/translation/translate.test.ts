@@ -225,3 +225,22 @@ describe("translate: word list left out", () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe("translate: usage", () => {
+  it("adds up the usage of every call, retries included", async () => {
+    const replies = ["   ", reply("好", [seg("好", "hǎo")])];
+    let n = 0;
+    const chat: ChatClient = {
+      async complete(_messages, options) {
+        options?.onUsage?.({ inputCacheHit: 10, inputCacheMiss: 5, output: 3 });
+        return replies[n++];
+      },
+    };
+    expect((await translate(input, { chat })).usage).toEqual({ inputCacheHit: 20, inputCacheMiss: 10, output: 6 });
+  });
+
+  it("leaves usage out when the provider reports none", async () => {
+    const { chat } = fakeChat(reply("好", [seg("好", "hǎo")]));
+    expect(await translate(input, { chat })).not.toHaveProperty("usage");
+  });
+});
