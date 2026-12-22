@@ -10,13 +10,26 @@ import {
 } from "react";
 import { copyText } from "../lib/ui/clipboard";
 import {
+  AlertIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  CopyIcon,
+  LockIcon,
+  Mark,
+  MoonIcon,
+  SunIcon,
+} from "./icons";
+import {
   clearPassword,
   loadPassword,
   loadShowPinyin,
+  loadTheme,
   loadVariety,
   savePassword,
   saveShowPinyin,
+  saveTheme,
   saveVariety,
+  type Theme,
 } from "../lib/ui/storage";
 import {
   countChars,
@@ -51,14 +64,43 @@ export function Translator() {
   );
   return (
     <div className="page">
-      <header className="strip">
-        <h1>
-          <span className="bullet" aria-hidden="true" />
-          rojak-to-zh
+      <header className="topbar">
+        <h1 className="brand">
+          <Mark />
+          <span>
+            rojak<span className="brand-to">-to-</span>zh
+          </span>
         </h1>
+        {mounted ? <ThemeToggle /> : null}
       </header>
-      <main className="sheet">{mounted ? <App /> : null}</main>
+      <main className="main">{mounted ? <App /> : null}</main>
     </div>
+  );
+}
+
+function deviceTheme(): Theme {
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+/** Starts from the device setting; a choice made here is remembered. */
+function ThemeToggle() {
+  const [theme, setTheme] = useState<Theme>(() => loadTheme() ?? deviceTheme());
+  const next: Theme = theme === "dark" ? "light" : "dark";
+  function toggle() {
+    document.documentElement.dataset.theme = next;
+    saveTheme(next);
+    setTheme(next);
+  }
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      onClick={toggle}
+      aria-label={`Switch to ${next} theme`}
+      title={`Switch to ${next} theme`}
+    >
+      {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+    </button>
   );
 }
 
@@ -191,32 +233,45 @@ function App() {
 
   if (password === null) {
     return (
-      <form className="plate plate--light gate" onSubmit={unlock}>
-        <h2 className="plate-title">Password</h2>
-        <p className="hint" id="gate-hint">
-          This tool is private. Enter the password once; this device remembers it.
-        </p>
-        {gateMessage ? (
-          <p className="error" role="alert">
-            {gateMessage}
+      <div className="gate-wrap">
+        <form className="card gate" onSubmit={unlock}>
+          <span className="gate-icon">
+            <LockIcon />
+          </span>
+          <h2 className="gate-title">Enter the password</h2>
+          <p className="muted" id="gate-hint">
+            This tool is private. Enter the password once; this device remembers it.
           </p>
-        ) : null}
-        <label className="field-label" htmlFor="password">
-          Password
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          autoFocus
-          aria-describedby="gate-hint"
-          className="input"
-        />
-        <button type="submit" className="btn btn--primary">
-          Unlock
-        </button>
-      </form>
+          {gateMessage ? (
+            <p className="alert" role="alert">
+              <AlertIcon />
+              {gateMessage}
+            </p>
+          ) : null}
+          <label className="label" htmlFor="password">
+            Password
+          </label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            aria-describedby="gate-hint"
+            className="input"
+          />
+          <button type="submit" className="btn btn--primary btn--block">
+            Unlock
+          </button>
+        </form>
+        <figure className="sample" aria-label="Example">
+          <p className="sample-en">Can help me or not?</p>
+          <ArrowRightIcon />
+          <p className="sample-zh" lang="zh-Hans">
+            能帮我一下吗？
+          </p>
+        </figure>
+      </div>
     );
   }
 
@@ -229,41 +284,83 @@ function App() {
       ? `${(MAX_SOURCE_CHARS - sourceCount).toLocaleString("en-US")} characters left.`
       : "";
 
-  return (
-    <>
-      <form ref={formRef} className="stack" onSubmit={submit} noValidate>
-        <section className="plate plate--light">
-          <div className="plate-head">
-            <label className="field-label" htmlFor="source">
-              Source text
-            </label>
-            <span className={`count count--${counterState}`}>
-              {sourceCount.toLocaleString("en-US")} / {MAX_SOURCE_CHARS.toLocaleString("en-US")}
-            </span>
-          </div>
-          <textarea
-            id="source"
-            ref={sourceRef}
-            className="input input--area"
-            value={sourceText}
-            onChange={(e) => setSourceText(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Paste Rojak or Standard English here"
-            aria-describedby="source-limit"
-            aria-invalid={sourceOver}
-            rows={6}
-            spellCheck={false}
-          />
-          <p id="source-limit" className={`hint hint--limit hint--${counterState}`} aria-live="polite">
-            {limitMessage}
-          </p>
+  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+  const varietyLabel = (value: TargetVariety) => VARIETIES.find((v) => v.value === value)?.label;
 
-          <label className="field-label field-label--spaced" htmlFor="note">
+  return (
+    <form ref={formRef} className="workspace" onSubmit={submit} noValidate>
+      <div className="toolbar">
+        <div className="direction">
+          <span className="lang">English</span>
+          <ArrowRightIcon />
+          <fieldset className="segmented">
+            <legend className="sr-only">Target variety</legend>
+            {VARIETIES.map((v) => (
+              <label key={v.value} className="segment">
+                <input
+                  type="radio"
+                  name="variety"
+                  value={v.value}
+                  checked={variety === v.value}
+                  onChange={() => chooseVariety(v.value)}
+                />
+                <span>{v.label}</span>
+              </label>
+            ))}
+          </fieldset>
+        </div>
+        <div className="action">
+          <p className="keys" aria-hidden="true">
+            <kbd>{isMac ? "⌘" : "Ctrl"}</kbd>
+            <kbd>Enter</kbd>
+          </p>
+          <button
+            type="submit"
+            className="btn btn--primary btn--translate"
+            disabled={!canSubmit}
+            aria-busy={loading}
+            aria-describedby="keys-hint"
+          >
+            {loading ? "Translating…" : "Translate"}
+          </button>
+          <span id="keys-hint" className="sr-only">
+            Ctrl or Command plus Enter also translates.
+          </span>
+        </div>
+      </div>
+
+      <section className="card pane pane--source">
+        <div className="pane-head">
+          <label className="label" htmlFor="source">
+            Source text
+          </label>
+          <span className={`count count--${counterState}`}>
+            {sourceCount.toLocaleString("en-US")} / {MAX_SOURCE_CHARS.toLocaleString("en-US")}
+          </span>
+        </div>
+        <textarea
+          id="source"
+          ref={sourceRef}
+          className="source"
+          value={sourceText}
+          onChange={(e) => setSourceText(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder="Paste Rojak or Standard English here"
+          aria-describedby="source-limit"
+          aria-invalid={sourceOver}
+          rows={7}
+          spellCheck={false}
+        />
+        <p id="source-limit" className={`limit limit--${counterState}`} aria-live="polite">
+          {limitMessage}
+        </p>
+        <div className="note">
+          <label className="label label--small" htmlFor="note">
             Context note <span className="optional">(optional)</span>
           </label>
           <input
             id="note"
-            className="input"
+            className="input input--note"
             type="text"
             value={contextNote}
             onChange={(e) => setContextNote(e.target.value)}
@@ -273,124 +370,99 @@ function App() {
             aria-invalid={noteOver}
             autoComplete="off"
           />
-          <p
-            id="note-hint"
-            className={`hint hint--limit ${noteOver ? "hint--over" : ""}`}
-            aria-live="polite"
-          >
+          <p id="note-hint" className={`limit ${noteOver ? "limit--over" : ""}`} aria-live="polite">
             {noteOver
               ? `${(noteCount - MAX_NOTE_CHARS).toLocaleString("en-US")} over the ${MAX_NOTE_CHARS}-character limit. Shorten it to translate.`
               : noteCount >= NOTE_WARN_AT
                 ? `${noteCount} / ${MAX_NOTE_CHARS}`
                 : ""}
           </p>
-        </section>
-
-        <fieldset className="varieties">
-          <legend className="field-label">Target variety</legend>
-          <div className="chips">
-            {VARIETIES.map((v) => (
-              <label key={v.value} className={`chip chip--${v.value}`}>
-                <input
-                  type="radio"
-                  name="variety"
-                  value={v.value}
-                  checked={variety === v.value}
-                  onChange={() => chooseVariety(v.value)}
-                />
-                <span className="bullet" aria-hidden="true" />
-                <span className="chip-text">{v.label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <div className="action">
-          <button
-            type="submit"
-            className={`btn btn--primary btn--${variety}`}
-            disabled={!canSubmit}
-            aria-busy={loading}
-          >
-            <span className="bullet" aria-hidden="true" />
-            {loading ? "Translating…" : "Translate"}
-          </button>
-          <p className="hint hint--keys">
-            <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> also translates
-          </p>
         </div>
-      </form>
+      </section>
 
-      <div className="slot" aria-live="polite">
-        {error ? (
-          <p className="error error--block" role="alert">
-            {error.message}
-            {error.code === "rate_limited" && error.retryAfterSeconds
-              ? ` Try again in ${error.retryAfterSeconds} s.`
-              : ""}
-          </p>
-        ) : null}
+      <section className="card pane pane--result" aria-label="Natural Chinese">
+        <div className="pane-head">
+          <h2 className="label">
+            Natural Chinese
+            <span className="badge">{varietyLabel(result?.variety ?? variety)}</span>
+          </h2>
+          {result?.pinyin ? (
+            <button
+              type="button"
+              className="switch"
+              aria-pressed={showPinyin}
+              onClick={togglePinyin}
+            >
+              <span className="switch-track" aria-hidden="true">
+                <span className="switch-thumb" />
+              </span>
+              Pinyin
+            </button>
+          ) : null}
+        </div>
 
-        {loading ? (
-          <section className="plate plate--dark plate--loading" aria-label="Translating">
-            <span className="dots" aria-hidden="true">
-              <span /> <span /> <span />
-            </span>
-          </section>
-        ) : null}
+        <div className="pane-body" aria-live="polite">
+          {error ? (
+            <p className="alert alert--block" role="alert">
+              <AlertIcon />
+              <span>
+                {error.message}
+                {error.code === "rate_limited" && error.retryAfterSeconds
+                  ? ` Try again in ${error.retryAfterSeconds} s.`
+                  : ""}
+              </span>
+            </p>
+          ) : null}
+
+          {loading ? (
+            <div className="skeleton" aria-label="Translating">
+              <span />
+              <span />
+              <span />
+            </div>
+          ) : null}
+
+          {result ? (
+            <div className="output">
+              <p
+                className={[
+                  "result",
+                  countChars(result.text) > LONG_RESULT_CHARS && "result--long",
+                  result.pinyin && showPinyin && "result--ruby",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                lang="zh-Hans"
+              >
+                {result.pinyin && showPinyin ? <Ruby segments={result.pinyin} /> : result.text}
+              </p>
+              {result.pinyin ? null : (
+                <p className="muted small">Pinyin unavailable for this one.</p>
+              )}
+            </div>
+          ) : null}
+
+          {!result && !loading && !error ? (
+            <p className="placeholder">The translation appears here, ready to copy.</p>
+          ) : null}
+        </div>
 
         {result ? (
-          <section className={`plate plate--dark plate--${result.variety}`} aria-label="Natural Chinese">
-            <div className="plate-head">
-              <h2 className="plate-title plate-title--dark">
-                <span className="bullet" aria-hidden="true" />
-                Natural Chinese
-                <span className="plate-sub">
-                  {VARIETIES.find((v) => v.value === result.variety)?.label}
-                </span>
-              </h2>
-              {result.pinyin ? (
-                <button
-                  type="button"
-                  className="toggle"
-                  aria-pressed={showPinyin}
-                  onClick={togglePinyin}
-                >
-                  <span className="bullet" aria-hidden="true" />
-                  Pinyin
-                </button>
-              ) : null}
-            </div>
-            <p
-              className={[
-                "result",
-                countChars(result.text) > LONG_RESULT_CHARS && "result--long",
-                result.pinyin && showPinyin && "result--ruby",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              lang="zh-Hans"
-            >
-              {result.pinyin && showPinyin ? <Ruby segments={result.pinyin} /> : result.text}
-            </p>
-            {result.pinyin ? null : (
-              <p className="note">Pinyin unavailable for this one.</p>
-            )}
-            <div className="plate-foot">
-              <button type="button" className="btn btn--invert" onClick={copy}>
-                Copy translation
-              </button>
-              <span role="status" className="copied">
-                {copyState === "copied"
-                  ? "Copied"
-                  : copyState === "failed"
-                    ? "Couldn't copy. Press and hold the text to copy it."
-                    : ""}
-              </span>
-            </div>
-          </section>
+          <div className="pane-foot">
+            <span role="status" className="status">
+              {copyState === "copied"
+                ? "Copied"
+                : copyState === "failed"
+                  ? "Couldn't copy. Press and hold the text to copy it."
+                  : ""}
+            </span>
+            <button type="button" className="btn btn--secondary" onClick={copy}>
+              {copyState === "copied" ? <CheckIcon /> : <CopyIcon />}
+              Copy translation
+            </button>
+          </div>
         ) : null}
-      </div>
-    </>
+      </section>
+    </form>
   );
 }

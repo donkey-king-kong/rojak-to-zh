@@ -90,6 +90,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 | `rojak.password` | The access password |
 | `rojak.variety` | Last target variety |
 | `rojak.showPinyin` | `off` when pinyin is hidden (a preference; shown by default) |
+| `rojak.theme` | `light` or `dark` once the theme toggle is used (a preference; follows the device setting until then) |
 
 ## Milestones (each one is a PR)
 
