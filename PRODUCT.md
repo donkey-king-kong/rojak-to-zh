@@ -26,6 +26,7 @@ Generic translators translate literally and misread Singlish. This one understan
 
 - Flow: paste the source text, optionally add a context note ("texting my boss"), pick the target variety, translate, copy, then paste into WhatsApp/Telegram/email.
 - Password-protected personal tool; no accounts; recent translations are kept in the browser only (docs/adr/0004, 0007, 0010).
+- On the owner's MacBook it also drops down from a menu bar icon (docs/adr/0013).
 - A translation takes a few seconds (LLM call, docs/adr/0006).
 
 ## Capabilities and Constraints
