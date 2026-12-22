@@ -372,3 +372,25 @@ describe("pinyin", () => {
     expect(screen.queryByRole("button", { name: /^pinyin$/i })).toBeNull();
   });
 });
+
+describe("theme toggle", () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.theme;
+  });
+
+  it("starts from the device setting and remembers a switch", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("dark") }));
+    render(<Translator />);
+    await user.click(screen.getByRole("button", { name: /switch to light theme/i }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(window.localStorage.getItem("rojak.theme")).toBe("light");
+    expect(screen.getByRole("button", { name: /switch to dark theme/i })).toBeTruthy();
+  });
+
+  it("uses a remembered theme over the device setting", () => {
+    window.localStorage.setItem("rojak.theme", "dark");
+    render(<Translator />);
+    expect(screen.getByRole("button", { name: /switch to light theme/i })).toBeTruthy();
+  });
+});
