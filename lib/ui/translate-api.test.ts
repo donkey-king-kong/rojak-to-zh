@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { formatUsd, requestBalance, requestTranslation } from "./translate-api";
+import { formatCost, formatUsd, requestBalance, requestTranslation } from "./translate-api";
 
 function stub(response: Response | Error) {
   return vi.fn(async () => {
@@ -196,9 +196,18 @@ describe("formatUsd", () => {
   it.each([
     [4.8231, "US$4.82"],
     [0, "US$0.00"],
-    [0.0012, "US$0.0012"],
-    [0.01, "US$0.01"],
   ])("%s → %s", (amount, text) => {
     expect(formatUsd(amount)).toBe(text);
+  });
+});
+
+describe("formatCost", () => {
+  it.each([
+    [0.0127, "US$0.0127"],
+    [0.0003, "US$0.0003"],
+    [0, "US$0.00"],
+    [1.5, "US$1.50"],
+  ])("%s → %s", (amount, text) => {
+    expect(formatCost(amount)).toBe(text);
   });
 });
