@@ -7,8 +7,8 @@ import WebKit
 
 let siteURL = URL(string: "https://rojak-to-zh.vercel.app/")!
 let popoverSize = NSSize(width: 440, height: 680)
-/// An idle page older than this is reloaded on open, to pick up new versions.
-let staleAfter: TimeInterval = 6 * 60 * 60
+/// How often an idle page is reloaded while closed, to pick up new versions and the balance.
+let refreshEvery: TimeInterval = 10 * 60
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private let popover = NSPopover()
     private var webView: WKWebView!
     private var hotKey: EventHotKeyRef?
-    private var loadedAt: Date?
+    private var loaded = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = editMenu()
@@ -43,6 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         registerHotKey()
+        Timer.scheduledTimer(withTimeInterval: refreshEvery, repeats: true) { _ in
+            MainActor.assumeIsolated { self.refreshIfIdle() }
+        }
 
         // Show where it lives the first time; later launches (login) stay quiet.
         if !UserDefaults.standard.bool(forKey: "launchedBefore") {
@@ -74,7 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func show() {
         guard let button = statusItem.button, !popover.isShown else { return }
-        refreshIfStale()
+        if !loaded && !webView.isLoading { load() } // It failed before; try again.
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
@@ -92,28 +95,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.load(URLRequest(url: siteURL))
     }
 
-    /// Never reloads over a draft or a result that is still on screen.
-    private func refreshIfStale() {
-        guard let loadedAt else {
-            if !webView.isLoading { load() }
-            return
-        }
-        guard Date().timeIntervalSince(loadedAt) > staleAfter else { return }
-        webView.evaluateJavaScript("!document.querySelector('#source')?.value && !document.querySelector('.result')") { idle, _ in
-            if idle as? Bool == true { self.load() }
+    /// Only while closed, and never over typed text or a result.
+    private func refreshIfIdle() {
+        guard !popover.isShown else { return }
+        let idle = "![...document.querySelectorAll('textarea, input:not([type=radio])')].some((e) => e.value) && !document.querySelector('.result')"
+        webView.evaluateJavaScript(idle) { idle, _ in
+            if idle as? Bool == true && !self.popover.isShown { self.load() }
         }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard webView.url?.host == siteURL.host else { return }
-        loadedAt = Date()
+        loaded = true
         if popover.isShown { focusSource() }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         // A newer load replaced this one; that is not a failure.
         guard (error as NSError).code != NSURLErrorCancelled else { return }
-        loadedAt = nil
+        loaded = false
         webView.loadHTMLString("""
             <meta name="color-scheme" content="light dark">
             <body style="font:15px -apple-system;display:grid;place-content:center;gap:12px;height:90vh;text-align:center">

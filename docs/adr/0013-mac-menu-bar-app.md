@@ -15,6 +15,6 @@ The owner wants to reach the translator from any app on a MacBook without findin
 ## Consequences
 
 - The web view has its own storage: the password is entered once in the app, and its words and recent translations are separate from the browser's.
-- It needs a connection, like the site. The page is reloaded when it is over six hours old and nothing is on screen.
+- It needs a connection, like the site. While closed, it reloads every 10 minutes unless there is typed text or a result.
 - To give it to someone else, it would need a paid Apple developer account to sign and notarise it.
 - CI runs on Linux and does not build it; run `mac/build.sh` after changing it.
