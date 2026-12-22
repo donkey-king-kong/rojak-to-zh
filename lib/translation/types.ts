@@ -4,6 +4,9 @@ export type TranslateInput = {
   sourceText: string;
   contextNote?: string;
   targetVariety: TargetVariety;
+  /** English words the owner always wants kept, or always translated (ADR-0011). */
+  keepWords?: string[];
+  translateWords?: string[];
 };
 
 export type ChatMessage = { role: "system" | "user"; content: string };

@@ -19,6 +19,8 @@ export type TranslateRequest = {
   sourceText: string;
   contextNote?: string;
   targetVariety: TargetVariety;
+  keepWords?: string[];
+  translateWords?: string[];
 };
 
 export type TranslateOutcome =
@@ -89,6 +91,8 @@ export async function requestTranslation(
         sourceText: request.sourceText,
         ...(note !== undefined && { contextNote: note }),
         targetVariety: request.targetVariety,
+        ...(request.keepWords?.length && { keepWords: request.keepWords }),
+        ...(request.translateWords?.length && { translateWords: request.translateWords }),
       }),
     });
   } catch {

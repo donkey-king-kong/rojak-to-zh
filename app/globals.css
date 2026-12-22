@@ -840,6 +840,116 @@ kbd {
   display: none;
 }
 
+/* ---------- Your words ---------- */
+
+.words {
+  margin-top: 1rem;
+}
+
+.words-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 1.125rem;
+  list-style: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.words-summary::-webkit-details-marker {
+  display: none;
+}
+
+.words-summary::after {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.25rem 0.25rem 0 auto;
+  border: solid var(--text-3);
+  border-width: 0 1.75px 1.75px 0;
+  transform: rotate(45deg);
+  transition: transform 150ms var(--ease);
+}
+
+.words[open] > .words-summary::after {
+  margin-top: 0.25rem;
+  transform: rotate(-135deg);
+}
+
+.words-summary .label {
+  white-space: nowrap;
+}
+
+.words-hint {
+  font-size: 0.8125rem;
+  color: var(--text-3);
+}
+
+.words-body {
+  display: grid;
+  gap: 1rem;
+  padding: 0.25rem 1.125rem 1.125rem;
+}
+
+.words-form {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.words-group {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.words-group h3 {
+  margin: 0;
+}
+
+.words-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.word {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding-left: 0.875rem;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.word-remove {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--text-3);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.word-remove:hover {
+  color: var(--text);
+}
+
+.word-remove svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* ---------- Recent translations ---------- */
 
 .history {
@@ -1017,6 +1127,16 @@ kbd {
     padding: 1.25rem 1.5rem;
   }
 
+  .words-summary,
+  .words-body {
+    padding-inline: 1.5rem;
+  }
+
+  .words-form {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+  }
+
   .pane-head,
   .history-open,
   .history-foot {
@@ -1053,7 +1173,8 @@ kbd {
 
 /* On a phone the selector just above already names the variety. */
 @media (max-width: 30rem) {
-  .pane--result .badge {
+  .pane--result .badge,
+  .words-hint {
     display: none;
   }
 }

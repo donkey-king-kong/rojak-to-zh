@@ -41,8 +41,10 @@ Check the current base URL and model ID against DeepSeek's official API docs at 
 Request headers: `x-app-password: <password>`. Body:
 
 ```json
-{ "sourceText": "string, 1–4000 chars", "contextNote": "string, optional, ≤ 300 chars", "targetVariety": "mainland | sg-my" }
+{ "sourceText": "string, 1–4000 chars", "contextNote": "string, optional, ≤ 300 chars", "targetVariety": "mainland | sg-my", "keepWords": ["optional"], "translateWords": ["optional"] }
 ```
+
+`keepWords` and `translateWords` are the word lists (ADR-0011): up to 50 words each, 1–40 characters per word; anything else is `invalid_input`.
 
 Success `200`:
 
@@ -99,7 +101,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 
 ## Browser storage
 
-`localStorage` holds only these (ADR-0007, 0009, 0010):
+`localStorage` holds only these (ADR-0007, 0009, 0010, 0011):
 
 | Key | Holds |
 |---|---|
@@ -109,6 +111,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 | `rojak.theme` | `light` or `dark` once the theme toggle is used (a preference; follows the device setting until then) |
 | `rojak.spent` | `{ "usd": number, "since": "YYYY-MM-DD" }`: US$ spent on translations from this device, until reset |
 | `rojak.history` | The 30 most recent translations with their source text, context note, variety, pinyin and cost, until deleted |
+| `rojak.words` | `{ "keep": [], "translate": [] }`: words to keep in English and words to always translate |
 
 ## Milestones (each one is a PR)
 
@@ -127,7 +130,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 
 Accounts, history, user word lists, formality switch, alternatives or notes, traditional characters, other front ends (extension, mobile, bot), and a shared rate-limit store.
 
-Added after v1: recent translations, in the browser only (ADR-0010).
+Added after v1: recent translations, in the browser only (ADR-0010); word lists (ADR-0011).
 
 ## Owner checklist (manual, not code)
 
