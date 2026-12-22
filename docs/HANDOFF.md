@@ -113,6 +113,6 @@ Accounts, history, user word lists, formality switch, alternatives or notes, tra
 
 - [x] Set a low monthly spend limit in the DeepSeek console (ADR-0004).
 - [x] Enable GitHub secret scanning and push protection on the repo.
-- [ ] Add `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` and `APP_PASSWORD` in the Vercel project settings.
+- [x] Add `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` and `APP_PASSWORD` in the Vercel project settings (live at https://rojak-to-zh.vercel.app, 2026-12-22).
 - [x] Review the reference translations in `docs/examples.md` and mark it "reviewed".
 - [ ] If the key is ever committed: revoke it at DeepSeek immediately.
