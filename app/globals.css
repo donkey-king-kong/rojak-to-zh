@@ -443,6 +443,64 @@ kbd {
   line-height: 1.8;
 }
 
+/* Pinyin sits above each word; the extra leading is its room. */
+.result--ruby {
+  line-height: 2.25;
+}
+
+.result rt {
+  font-family: var(--font-ui);
+  font-size: max(0.75rem, 0.5em); /* never under 12px */
+  font-weight: 400;
+  line-height: 1.2;
+  color: #d5dae0; /* 11:1 on charcoal */
+  padding-inline: 0.2em; /* keeps one word's pinyin clear of the next */
+  /* A press-and-hold or drag selection picks up the Chinese only. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* A route bullet that fills when the line is on, like the variety chips. */
+.toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--tap);
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #fff;
+  background: transparent;
+  border: 2px solid #8a929c;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: #343a41;
+}
+
+.toggle .bullet {
+  --line: #fff;
+  background: transparent;
+}
+
+.toggle[aria-pressed="true"] {
+  border-color: #fff;
+}
+
+.toggle[aria-pressed="true"] .bullet {
+  background: var(--line);
+}
+
+.note {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: #d5dae0;
+}
+
 .plate--loading {
   display: flex;
   align-items: center;

@@ -20,7 +20,7 @@ function recordingFetch() {
 }
 
 describe("createChatClientFromEnv", () => {
-  it("sends the model, temperature 1.3 and thinking disabled on every request", async () => {
+  it("sends the model, temperature 1.3 and thinking disabled and JSON output on every request", async () => {
     const { calls, fetch } = recordingFetch();
     const chat = createChatClientFromEnv(ENV, { fetch });
 
@@ -32,6 +32,8 @@ describe("createChatClientFromEnv", () => {
       model: "chat-model",
       temperature: 1.3,
       thinking: { type: "disabled" },
+      response_format: { type: "json_object" },
+      max_tokens: 32_768,
     });
   });
 
