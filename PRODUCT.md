@@ -31,7 +31,7 @@ Generic translators translate literally and misread Singlish. This one understan
 ## Capabilities and Constraints
 
 - Inputs: source text (max about 2,000 characters), optional context note, target variety (Mainland / Singapore/Malaysia; default Mainland, last choice remembered).
-- Output: one translation in simplified characters plus a copy button. No notes, no alternatives, no formality switch in v1.
+- Output: one translation in simplified characters, with Hanyu Pinyin above the Chinese words (can be hidden; docs/adr/0008), plus a copy button that copies only the Chinese. No notes, no alternatives, no formality switch in v1.
 - Errors the UI must handle: wrong password, text too long, rate limited, translation failed.
 - UI language: English.
 - Terminology: follow GLOSSARY.md (Source text, Context note, Target variety, Kept English, Natural Chinese).

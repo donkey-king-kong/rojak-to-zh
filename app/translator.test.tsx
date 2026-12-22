@@ -304,3 +304,71 @@ describe("errors", () => {
     expect(alert.textContent).toMatch(/can't reach the server/i);
   });
 });
+
+describe("pinyin", () => {
+  const PINYIN_KEY = "rojak.showPinyin";
+  const translation = "能打包 app 吗？";
+  const pinyin = [
+    { text: "能", pinyin: "néng" },
+    { text: "打包", pinyin: "dǎ bāo" },
+    { text: " app ", pinyin: null },
+    { text: "吗", pinyin: "ma" },
+    { text: "？", pinyin: null },
+  ];
+
+  async function translateWith(body: unknown) {
+    unlocked();
+    fetchMock.mockResolvedValue(jsonResponse(body));
+    const view = render(<Translator />);
+    setSource("Can tapau or not?");
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByRole("button", { name: /copy/i });
+    return view;
+  }
+
+  const readings = (container: HTMLElement) =>
+    [...container.querySelectorAll("rt")].map((rt) => rt.textContent);
+  const toggle = () => screen.getByRole("button", { name: /^pinyin$/i });
+
+  it("shows pinyin over each Chinese word only, hidden from screen readers", async () => {
+    const { container } = await translateWith({ translation, pinyin });
+    expect(readings(container)).toEqual(["néng", "dǎ bāo", "ma"]);
+    for (const rt of container.querySelectorAll("rt")) {
+      expect(rt.getAttribute("aria-hidden")).toBe("true");
+    }
+    expect(container.querySelector('[lang="zh-Hans"]')?.textContent).toBe("能néng打包dǎ bāo app 吗ma？");
+    expect(screen.queryByText(/pinyin unavailable/i)).toBeNull();
+  });
+
+  it("is on by default, can be hidden, and remembers that", async () => {
+    const first = await translateWith({ translation, pinyin });
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute("aria-pressed")).toBe("false");
+    expect(readings(first.container)).toEqual([]);
+    expect(first.container.querySelector('[lang="zh-Hans"]')?.textContent).toBe(translation);
+    expect(window.localStorage.getItem(PINYIN_KEY)).toBe("off");
+    first.unmount();
+
+    const second = await translateWith({ translation, pinyin });
+    expect(readings(second.container)).toEqual([]);
+    fireEvent.click(toggle());
+    expect(readings(second.container)).toHaveLength(3);
+    expect(window.localStorage.getItem(PINYIN_KEY)).toBeNull();
+  });
+
+  it("copies only the Chinese translation", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await translateWith({ translation, pinyin });
+    fireEvent.click(screen.getByRole("button", { name: /copy/i }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(translation));
+  });
+
+  it("shows the translation and says so when there is no pinyin", async () => {
+    const { container } = await translateWith({ translation, pinyin: null });
+    expect(container.querySelector('[lang="zh-Hans"]')?.textContent).toBe(translation);
+    expect(screen.getByText("Pinyin unavailable for this one.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^pinyin$/i })).toBeNull();
+  });
+});

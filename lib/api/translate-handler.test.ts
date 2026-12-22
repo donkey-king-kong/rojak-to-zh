@@ -19,7 +19,7 @@ function setup(overrides: Partial<TranslateHandlerDeps> = {}) {
   const deps: TranslateHandlerDeps = {
     translate: async (input, options) => {
       calls.push({ input, signal: options.signal });
-      return "你好";
+      return { translation: "你好", segments: [{ text: "你好", pinyin: "nǐ hǎo" }] };
     },
     checkPassword: (given) => given === PASSWORD,
     rateLimiter: createRateLimiter({ perMinute: 10, perDay: 200 }),
@@ -52,11 +52,14 @@ async function errorOf(res: Response) {
 }
 
 describe("success", () => {
-  it("returns 200 with the translation and no-store", async () => {
+  it("returns 200 with the translation, its pinyin and no-store", async () => {
     const { handler, calls } = setup();
     const res = await handler(req({ ...valid, contextNote: "chat with friend" }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ translation: "你好" });
+    expect(await res.json()).toEqual({
+      translation: "你好",
+      pinyin: [{ text: "你好", pinyin: "nǐ hǎo" }],
+    });
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(res.headers.get("Content-Type")).toMatch(/application\/json/);
     expect(calls[0].input).toEqual({
@@ -73,6 +76,17 @@ describe("success", () => {
     );
     expect(res.status).toBe(200);
     expect(calls[0].input).toEqual({ sourceText: "Hi", targetVariety: "sg-my" });
+  });
+});
+
+describe("pinyin", () => {
+  it("still succeeds, with pinyin null, when the model's pinyin was unusable", async () => {
+    const { handler } = setup({
+      translate: async () => ({ translation: "好", segments: null }),
+    });
+    const res = await handler(req(valid));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ translation: "好", pinyin: null });
   });
 });
 
@@ -307,7 +321,7 @@ describe("logging (ADR-0007)", () => {
     const { handler, clock, logs } = setup({
       translate: async () => {
         clock.t += 120;
-        return "好";
+        return { translation: "好", segments: null };
       },
     });
     await handler(req(valid));
@@ -342,7 +356,10 @@ describe("logging (ADR-0007)", () => {
         if (input.sourceText.includes("fail")) {
           throw new TranslationError("sk-key-123 distinctive-source-text-xyz");
         }
-        return "distinctive-translation-qrs";
+        return {
+          translation: "distinctive-translation-qrs",
+          segments: [{ text: "distinctive-translation-qrs", pinyin: null }],
+        };
       },
     });
     const headers = { "x-forwarded-for": "7.7.7.7", "x-app-password": "wrong-pass-999" };

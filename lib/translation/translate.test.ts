@@ -1,65 +1,218 @@
 import { describe, expect, it } from "vitest";
 import { translate } from "./translate";
+import { buildPrompt } from "./prompt";
 import { TranslationError } from "./errors";
-import type { ChatClient, ChatMessage } from "./types";
+import type { ChatClient, ChatMessage, Segment } from "./types";
 
-function fakeChat(reply: string) {
+/** Replies in order; the last reply repeats. */
+function fakeChat(...replies: string[]) {
   const calls: { messages: ChatMessage[]; signal?: AbortSignal }[] = [];
   const chat: ChatClient = {
     async complete(messages, options) {
       calls.push({ messages, signal: options?.signal });
-      return reply;
+      return replies[Math.min(calls.length, replies.length) - 1];
     },
   };
   return { chat, calls };
 }
 
+const seg = (text: string, pinyin: string | null = null): Segment => ({ text, pinyin });
+const reply = (translation: unknown, segments?: unknown) =>
+  JSON.stringify({ translation, segments });
+
 const input = { sourceText: "Can or not?", targetVariety: "mainland" } as const;
 
+async function segmentsFor(translation: string, segments: unknown) {
+  const { chat } = fakeChat(reply(translation, segments));
+  const result = await translate(input, { chat });
+  expect(result.translation).toBe(translation);
+  return result.segments;
+}
+
 describe("translate", () => {
-  it("sends a system and a user message and returns the reply", async () => {
-    const { chat, calls } = fakeChat("可以吗？");
-    expect(await translate(input, { chat })).toBe("可以吗？");
+  it("returns the translation and its pinyin segments", async () => {
+    const segments = [seg("我们", "wǒ men"), seg(" app"), seg("，"), seg("可以", "kě yǐ"), seg("吗", "ma"), seg("？")];
+    const { chat, calls } = fakeChat(reply("我们 app，可以吗？", segments));
+    expect(await translate(input, { chat })).toEqual({ translation: "我们 app，可以吗？", segments });
     expect(calls).toHaveLength(1);
     expect(calls[0].messages.map((m) => m.role)).toEqual(["system", "user"]);
     expect(calls[0].messages[1].content).toContain("Can or not?");
   });
 
-  it("trims whitespace", async () => {
-    const { chat } = fakeChat("  \n可以吗？\n ");
-    expect(await translate(input, { chat })).toBe("可以吗？");
+  it("accepts its own prompt's example reply", async () => {
+    const [system] = buildPrompt(input);
+    const example = /^Example:\n(.*)$/m.exec(system.content)?.[1] ?? "";
+    const { chat } = fakeChat(example);
+    expect((await translate(input, { chat })).segments).not.toBeNull();
   });
 
-  it.each([
-    ["“可以吗？”"],
-    ['"可以吗？"'],
-    ["「可以吗？」"],
-    ["```\n可以吗？\n```"],
-    ["```text\n可以吗？\n```"],
-  ])("strips wrapping quotes or fences: %s", async (reply) => {
-    const { chat } = fakeChat(reply);
-    expect(await translate(input, { chat })).toBe("可以吗？");
+  it("trims whitespace around the translation", async () => {
+    const { chat } = fakeChat(reply("  可以吗？\n", []));
+    expect((await translate(input, { chat })).translation).toBe("可以吗？");
+  });
+
+  it.each([["“可以吗？”"], ['"可以吗？"'], ["「可以吗？」"]])(
+    "strips quotes wrapping the translation: %s",
+    async (wrapped) => {
+      const { chat } = fakeChat(reply(wrapped, []));
+      expect((await translate(input, { chat })).translation).toBe("可以吗？");
+    },
+  );
+
+  it("accepts JSON wrapped in a code fence", async () => {
+    const { chat } = fakeChat(["```json", reply("好", [seg("好", "hǎo")]), "```"].join("\n"));
+    expect((await translate(input, { chat })).translation).toBe("好");
   });
 
   it("keeps quotes that are not wrapping the whole output", async () => {
-    const { chat } = fakeChat("他说“好”，然后走了。");
-    expect(await translate(input, { chat })).toBe("他说“好”，然后走了。");
+    const { chat } = fakeChat(reply("他说“好”，然后走了。", []));
+    expect((await translate(input, { chat })).translation).toBe("他说“好”，然后走了。");
   });
 
   it("forwards the abort signal", async () => {
-    const { chat, calls } = fakeChat("好");
+    const { chat, calls } = fakeChat(reply("好", []));
     const controller = new AbortController();
     await translate(input, { chat, signal: controller.signal });
     expect(calls[0].signal).toBe(controller.signal);
   });
 
-  it.each([[""], ["   \n"], ['""'], ["```\n```"]])(
-    "throws TranslationError on empty output: %j",
-    async (reply) => {
-      const { chat } = fakeChat(reply);
-      await expect(translate(input, { chat })).rejects.toBeInstanceOf(
-        TranslationError,
-      );
+  it.each([[""], ["   \n"], ['""']])("throws empty_output on an empty translation: %j", async (text) => {
+    const { chat } = fakeChat(reply(text, []));
+    await expect(translate(input, { chat })).rejects.toMatchObject({ reason: "empty_output" });
+  });
+});
+
+describe("translate: unusable reply", () => {
+  it.each([
+    ["blank", "      "],
+    ["not JSON", "可以吗？"],
+    ["cut off", '{"translation": "可以'],
+    ["not an object", '["好"]'],
+    ["no translation", '{"segments": []}'],
+    ["non-string translation", '{"translation": 5}'],
+  ])("retries once on a %s reply", async (_name, bad) => {
+    const { chat, calls } = fakeChat(bad, reply("好", [seg("好", "hǎo")]));
+    expect((await translate(input, { chat })).translation).toBe("好");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("fails with bad_response after the second unusable reply", async () => {
+    const { chat, calls } = fakeChat("   ");
+    const error = await translate(input, { chat }).catch((e) => e);
+    expect(error).toBeInstanceOf(TranslationError);
+    expect(error.reason).toBe("bad_response");
+    expect(calls).toHaveLength(2);
+  });
+});
+
+describe("translate: pinyin validation", () => {
+  it.each([
+    ["erhua merged", "一会儿", [seg("一会儿", "yí huìr")]],
+    ["erhua separate", "一会儿", [seg("一会儿", "yí huì er")]],
+    ["儿 as its own syllable", "女儿", [seg("女儿", "nǚ ér")]],
+    ["mixed segment", "T恤。", [seg("T恤", "xù"), seg("。")]],
+    ["punctuation attached", "好。", [seg("好。", "hǎo")]],
+    ["new lines", "好\n\n好", [seg("好", "hǎo"), seg("\n\n"), seg("好", "hǎo")]],
+  ])("accepts %s", async (_name, translation, segments) => {
+    expect(await segmentsFor(translation, segments)).toEqual(segments);
+  });
+
+  it.each([
+    ["not a list", "好", "hǎo"],
+    ["missing", "好", undefined],
+    ["a non-object segment", "好", ["好"]],
+    ["a non-string text", "好", [{ text: 1, pinyin: null }]],
+    ["an empty text", "好", [seg(""), seg("好", "hǎo")]],
+    ["words that don't join to the translation", "好的", [seg("好", "hǎo")]],
+    ["reordered words", "你好", [seg("好", "hǎo"), seg("你", "nǐ")]],
+    ["too few syllables", "我们", [seg("我们", "wǒ")]],
+    ["too many syllables", "好", [seg("好", "hǎo de")]],
+    ["joined syllables", "我们", [seg("我们", "wǒmen")]],
+    ["no pinyin on Chinese", "好", [seg("好")]],
+    ["pinyin on English", "app", [seg("app", "app")]],
+    ["pinyin on punctuation", "。", [seg("。", "。")]],
+    ["tone numbers", "好", [seg("好", "hao3")]],
+    ["Chinese as pinyin", "好", [seg("好", "好")]],
+    ["a merge without an r", "一会儿", [seg("一会儿", "yí huì")]],
+    ["a merge without 儿", "好的", [seg("好的", "hǎor")]],
+  ])("drops all pinyin but keeps the translation: %s", async (_name, translation, segments) => {
+    expect(await segmentsFor(translation, segments)).toBeNull();
+  });
+});
+
+describe("translate: spacing differences", () => {
+  // The translation is the authority on spaces; words are re-cut from it.
+  it.each([
+    [
+      "the words add a space",
+      "好。Jun 来",
+      [seg("好", "hǎo"), seg("。"), seg(" Jun"), seg(" "), seg("来", "lái")],
+      [seg("好", "hǎo"), seg("。"), seg("Jun"), seg(" "), seg("来", "lái")],
+    ],
+    [
+      "the words drop a space before English",
+      "就 ok",
+      [seg("就", "jiù"), seg("ok")],
+      [seg("就", "jiù"), seg(" ok")],
+    ],
+    [
+      "the words drop a space before Chinese",
+      "app 好",
+      [seg("app"), seg("好", "hǎo")],
+      [seg("app"), seg(" "), seg("好", "hǎo")],
+    ],
+    [
+      "a space-only word has no space to stand for",
+      "好ok",
+      [seg("好", "hǎo"), seg(" "), seg("ok")],
+      [seg("好", "hǎo"), seg("ok")],
+    ],
+  ])("keeps the pinyin when %s", async (_name, translation, given, expected) => {
+    expect(await segmentsFor(translation, given)).toEqual(expected);
+  });
+
+  it("does not forgive a missing line break", async () => {
+    expect(await segmentsFor("好\n好", [seg("好", "hǎo"), seg("好", "hǎo")])).toBeNull();
+  });
+});
+
+describe("translate: word list left out", () => {
+  const whole = reply("好", [seg("好", "hǎo")]);
+
+  it("asks once more", async () => {
+    const { chat, calls } = fakeChat(reply("好"), whole);
+    expect((await translate(input, { chat })).segments).toEqual([seg("好", "hǎo")]);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("returns the translation without pinyin when it is left out twice", async () => {
+    const { chat, calls } = fakeChat(reply("好"));
+    expect(await translate(input, { chat })).toEqual({ translation: "好", segments: null });
+    expect(calls).toHaveLength(2);
+  });
+
+  it.each([["   "], [reply("")]])(
+    "keeps the first translation when the second reply is unusable: %j",
+    async (second) => {
+      const { chat } = fakeChat(reply("好"), second);
+      expect(await translate(input, { chat })).toEqual({ translation: "好", segments: null });
     },
   );
+
+  it("keeps the first translation when the second call fails", async () => {
+    let calls = 0;
+    const chat: ChatClient = {
+      async complete() {
+        if (calls++ === 0) return reply("好");
+        throw new TranslationError("down", "provider_unreachable");
+      },
+    };
+    expect(await translate(input, { chat })).toEqual({ translation: "好", segments: null });
+  });
+
+  it("does not ask again when the word list is present but wrong", async () => {
+    const { chat, calls } = fakeChat(reply("好", [seg("坏", "huài")]), whole);
+    expect((await translate(input, { chat })).segments).toBeNull();
+    expect(calls).toHaveLength(1);
+  });
 });

@@ -1,4 +1,5 @@
-import type { TargetVariety } from "../translation/types";
+import { validateSegments } from "../translation/segments";
+import type { Segment, TargetVariety } from "../translation/types";
 
 export const MAX_SOURCE_CHARS = 2000;
 export const MAX_NOTE_CHARS = 300;
@@ -21,7 +22,7 @@ export type TranslateRequest = {
 };
 
 export type TranslateOutcome =
-  | { ok: true; translation: string }
+  | { ok: true; translation: string; pinyin: Segment[] | null }
   | { ok: false; code: ApiErrorCode; message: string; retryAfterSeconds?: number };
 
 const SERVER_CODES: readonly ApiErrorCode[] = [
@@ -95,9 +96,9 @@ export async function requestTranslation(
   }
 
   if (response.ok) {
-    const translation = (body as { translation?: unknown } | undefined)?.translation;
+    const { translation, pinyin } = (body ?? {}) as { translation?: unknown; pinyin?: unknown };
     if (typeof translation === "string" && translation !== "") {
-      return { ok: true, translation };
+      return { ok: true, translation, pinyin: validateSegments(translation, pinyin) };
     }
     return { ok: false, code: "unknown", message: FALLBACK_MESSAGES.unknown };
   }

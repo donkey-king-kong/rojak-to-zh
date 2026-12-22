@@ -12,8 +12,10 @@ import { copyText } from "../lib/ui/clipboard";
 import {
   clearPassword,
   loadPassword,
+  loadShowPinyin,
   loadVariety,
   savePassword,
+  saveShowPinyin,
   saveVariety,
 } from "../lib/ui/storage";
 import {
@@ -23,7 +25,7 @@ import {
   requestTranslation,
   type TranslateOutcome,
 } from "../lib/ui/translate-api";
-import type { TargetVariety } from "../lib/translation/types";
+import type { Segment, TargetVariety } from "../lib/translation/types";
 
 const VARIETIES: { value: TargetVariety; label: string }[] = [
   { value: "mainland", label: "Mainland" },
@@ -60,6 +62,21 @@ export function Translator() {
   );
 }
 
+/** The translation with its pinyin over each Chinese word. */
+function Ruby({ segments }: { segments: Segment[] }) {
+  return segments.map(({ text, pinyin }, i) =>
+    pinyin === null ? (
+      text
+    ) : (
+      <ruby key={i}>
+        {text}
+        {/* Screen readers read the Chinese once, without the pinyin. */}
+        <rt aria-hidden="true">{pinyin}</rt>
+      </ruby>
+    ),
+  );
+}
+
 type Failure = Extract<TranslateOutcome, { ok: false }>;
 
 function App() {
@@ -69,7 +86,12 @@ function App() {
   const [sourceText, setSourceText] = useState("");
   const [contextNote, setContextNote] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<{ text: string; variety: TargetVariety } | null>(null);
+  const [result, setResult] = useState<{
+    text: string;
+    pinyin: Segment[] | null;
+    variety: TargetVariety;
+  } | null>(null);
+  const [showPinyin, setShowPinyin] = useState(() => loadShowPinyin());
   const [error, setError] = useState<Failure | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
@@ -132,7 +154,7 @@ function App() {
     });
     setLoading(false);
     if (outcome.ok) {
-      setResult({ text: outcome.translation, variety });
+      setResult({ text: outcome.translation, pinyin: outcome.pinyin, variety });
     } else if (outcome.code === "wrong_password") {
       clearPassword();
       setGateMessage(outcome.message);
@@ -140,6 +162,11 @@ function App() {
     } else {
       setError(outcome);
     }
+  }
+
+  function togglePinyin() {
+    setShowPinyin(!showPinyin);
+    saveShowPinyin(!showPinyin);
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -322,13 +349,33 @@ function App() {
                   {VARIETIES.find((v) => v.value === result.variety)?.label}
                 </span>
               </h2>
+              {result.pinyin ? (
+                <button
+                  type="button"
+                  className="toggle"
+                  aria-pressed={showPinyin}
+                  onClick={togglePinyin}
+                >
+                  <span className="bullet" aria-hidden="true" />
+                  Pinyin
+                </button>
+              ) : null}
             </div>
             <p
-              className={`result ${countChars(result.text) > LONG_RESULT_CHARS ? "result--long" : ""}`}
+              className={[
+                "result",
+                countChars(result.text) > LONG_RESULT_CHARS && "result--long",
+                result.pinyin && showPinyin && "result--ruby",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               lang="zh-Hans"
             >
-              {result.text}
+              {result.pinyin && showPinyin ? <Ruby segments={result.pinyin} /> : result.text}
             </p>
+            {result.pinyin ? null : (
+              <p className="note">Pinyin unavailable for this one.</p>
+            )}
             <div className="plate-foot">
               <button type="button" className="btn btn--invert" onClick={copy}>
                 Copy translation
