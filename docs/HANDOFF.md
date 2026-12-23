@@ -41,10 +41,10 @@ Check the current base URL and model ID against DeepSeek's official API docs at 
 Request headers: `x-app-password: <password>`. Body:
 
 ```json
-{ "sourceText": "string, 1–4000 chars", "contextNote": "string, optional, ≤ 300 chars", "targetVariety": "mainland | sg-my", "formality": "casual | polite, optional", "keepWords": ["optional"], "translateWords": ["optional"] }
+{ "sourceText": "string, 1–4000 chars", "contextNote": "string, optional, ≤ 300 chars", "targetVariety": "mainland | sg-my", "direction": "en-zh | zh-en, optional", "formality": "casual | polite, optional", "keepWords": ["optional"], "translateWords": ["optional"] }
 ```
 
-Without `formality`, the tone matches the source text (ADR-0012). `keepWords` and `translateWords` are the word lists (ADR-0011): up to 50 words each, 1–40 characters per word; anything else is `invalid_input`.
+`direction` defaults to `en-zh`; with `zh-en` the reply is English, `pinyin` is `null`, and only `sourceText` and `contextNote` are used (ADR-0014). Without `formality`, the tone matches the source text (ADR-0012). `keepWords` and `translateWords` are the word lists (ADR-0011): up to 50 words each, 1–40 characters per word; anything else is `invalid_input`.
 
 Success `200`:
 
@@ -130,7 +130,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 
 Accounts, history, user word lists, formality switch, alternatives or notes, traditional characters, other front ends (extension, mobile, bot), and a shared rate-limit store.
 
-Added after v1: recent translations, in the browser only (ADR-0010); word lists (ADR-0011); formality switch (ADR-0012); Mac menu bar app (ADR-0013).
+Added after v1: recent translations, in the browser only (ADR-0010); word lists (ADR-0011); formality switch (ADR-0012); Mac menu bar app (ADR-0013); Chinese to English (ADR-0014).
 
 ## Owner checklist (manual, not code)
 

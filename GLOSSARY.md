@@ -11,6 +11,8 @@ Domain terms for rojak-to-zh. Use these words in code, tickets and docs; avoid t
   _Avoid_: "prompt" (that's the instructions we send the model), "history".
 - **Source text**: whatever the user submits, whether Rojak English, Standard English or a mix. Other input kinds may be added later. The whole source text is translated in one go, so each sentence is read in light of the others.
 
+- **Direction**: English to Chinese (messages to send) or Chinese to English (messages received), detected from the source text (ADR-0014). Terms such as natural Chinese, target variety, kept English and pinyin belong to English to Chinese.
+
 ## Output
 
 - **Natural Chinese**: Chinese that reads as if a native speaker wrote it. It keeps the meaning and tone of the source text instead of rendering it word for word.

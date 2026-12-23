@@ -40,6 +40,12 @@ export const ArrowRightIcon = () => (
   </Icon>
 );
 
+export const SwapIcon = () => (
+  <Icon>
+    <path d="M4.5 8.5h14M15 5l3.5 3.5L15 12M19.5 15.5h-14M9 12l-3.5 3.5L9 19" />
+  </Icon>
+);
+
 export const SunIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="4" />

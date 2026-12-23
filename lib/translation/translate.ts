@@ -51,9 +51,9 @@ export async function translate(
   deps: { chat: ChatClient; signal?: AbortSignal },
   options: { withPinyin?: boolean } = {},
 ): Promise<Translation> {
-  // Without pinyin (long text): the Chinese only, much faster; the caller gets
+  // English has no pinyin. Without pinyin (long text): the Chinese only, much faster; the caller gets
   // the pinyin later, paragraph by paragraph (ADR-0008).
-  const withPinyin = options.withPinyin !== false;
+  const withPinyin = options.withPinyin !== false && input.direction !== "zh-en";
   const messages = buildPrompt(input, { withPinyin });
   let usage: Usage | undefined;
   const onUsage = (u: Usage) => {

@@ -645,3 +645,44 @@ describe("tone", () => {
     expect(checked("Polite")).toBe(true);
   });
 });
+
+describe("Chinese to English", () => {
+  beforeEach(unlocked);
+  const go = () => fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+  const sent = (call: number) => JSON.parse(fetchMock.mock.calls[call][1]!.body as string);
+
+  it("detects Chinese, hides what only shapes Chinese, and shows English", async () => {
+    window.localStorage.setItem("rojak.words", JSON.stringify({ keep: ["meeting"], translate: [] }));
+    fetchMock.mockImplementation(async () => jsonResponse({ translation: "Can I get takeaway?", pinyin: null }));
+    render(<Translator />);
+    fireEvent.click(screen.getByRole("radio", { name: "Polite" }));
+    setSource("能打包吗？");
+    expect(screen.queryByRole("radio", { name: "Polite" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /mainland/i })).toBeNull();
+    go();
+    const result = await screen.findByText("Can I get takeaway?", { selector: ".result" });
+    expect(result.getAttribute("lang")).toBe("en");
+    expect(screen.queryByText(/pinyin unavailable/i)).toBeNull();
+    expect(sent(0)).toEqual({ sourceText: "能打包吗？", direction: "zh-en", targetVariety: "mainland" });
+
+    // Reopening it later brings the direction back.
+    setSource("hello");
+    fireEvent.click(screen.getByRole("button", { name: /To English$/ }));
+    expect(screen.getByRole("button", { name: /reading this as Chinese/i })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "English" })).toBeTruthy();
+  });
+
+  it("lets the guess be corrected, until the text changes language", async () => {
+    render(<Translator />);
+    expect(screen.queryByRole("button", { name: /reading this as/i })).toBeNull();
+    setSource("meeting 改到 Friday");
+    fireEvent.click(screen.getByRole("button", { name: /reading this as English/i }));
+    go();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sent(0).direction).toBe("zh-en");
+
+    setSource("好的，没问题");
+    setSource("Can or not?");
+    expect(screen.getByRole("button", { name: /reading this as English/i })).toBeTruthy();
+  });
+});

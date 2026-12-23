@@ -18,6 +18,8 @@ v1 has one user: the owner, a Singapore/Malaysia English speaker who needs to se
 
 Turn Rojak English (Singlish/Manglish) and Standard English into natural Chinese that keeps the meaning and tone of the original. Success: the owner copies the result and sends it without editing it to make it sound less like a machine translation.
 
+It also turns the Chinese replies the owner receives into plain English that keeps the sender's meaning and tone (docs/adr/0014).
+
 ## Positioning
 
 Generic translators translate literally and misread Singlish. This one understands local particles, loanwords and grammar, matches tone, lets the user choose Mainland or Singapore/Malaysia Chinese, and keeps English words where a native speaker would (e.g. 我们在做一个 app).
@@ -34,6 +36,7 @@ Generic translators translate literally and misread Singlish. This one understan
 - Inputs: source text (max 4,000 characters), optional context note, target variety (Mainland / Singapore/Malaysia; default Mainland, last choice remembered).
 - Output: one translation in simplified characters, with Hanyu Pinyin above the Chinese words (can be hidden; docs/adr/0008), plus a copy button that copies only the Chinese, and the US$ cost of that translation. No notes, no alternatives.
 - Spending: the header shows the DeepSeek balance left; tapping it shows topped-up and free credit and the US$ spent from this device (resettable). DeepSeek has no spend-history API, so spend is priced per request (docs/adr/0009).
+- Direction: detected from the source text, with a button to correct it. Chinese to English shows no pinyin, variety, tone or word lists.
 - Tone: matches the source text unless the owner picks Casual or Polite for that message (docs/adr/0012).
 - Word lists: the owner can mark English words to always keep or always translate (docs/adr/0011).
 - Recent translations: the last 30 on this device, to reopen, copy or delete.

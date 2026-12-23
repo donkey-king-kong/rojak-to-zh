@@ -35,6 +35,8 @@ Radii: 14px cards, 10px controls, 9px segments, pills for badges. Shadows are so
 - **Top bar:** mark (jade tile with 中, `app/icons.tsx`), wordmark with "-to-" muted, theme toggle as an icon button.
 - **Segmented control:** two radio segments on a `--surface-2` track; the checked one lifts to `--surface`.
 - **Panes:** cards with a 3.75rem head (label left, count or Pinyin switch right) separated by a hairline; the result pane has a foot with the status and Copy.
+- **Language button:** a pill beside "Source text" with the detected language and a swap icon; appears once there is text.
+- **English result:** the UI face at 1.375rem (1.125rem past 200 characters), a step under the Chinese.
 - **Tone:** a three-part segmented control under the context note, on a `--bg` track because it sits in the `--surface-2` well.
 - **Your words:** a folded card under the panes; add a word with its rule, remove it from its pill.
 - **Recent translations:** one card under the panes; hairline rows with the Chinese first, then the source text and time, each cut to one line. Hidden when empty.
