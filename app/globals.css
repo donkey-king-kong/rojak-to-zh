@@ -921,7 +921,7 @@ kbd {
   margin-top: 1rem;
 }
 
-.words-summary {
+.fold-summary {
   display: flex;
   align-items: center;
   gap: 0.25rem 0.75rem;
@@ -932,11 +932,11 @@ kbd {
   cursor: pointer;
 }
 
-.words-summary::-webkit-details-marker {
+.fold-summary::-webkit-details-marker {
   display: none;
 }
 
-.words-summary::after {
+.fold-summary::after {
   content: "";
   flex: none;
   width: 0.5rem;
@@ -948,12 +948,12 @@ kbd {
   transition: transform 150ms var(--ease);
 }
 
-.words[open] > .words-summary::after {
+details[open] > .fold-summary::after {
   margin-top: 0.25rem;
   transform: rotate(-135deg);
 }
 
-.words-summary .label {
+.fold-summary .label {
   white-space: nowrap;
 }
 
@@ -1032,6 +1032,7 @@ kbd {
 }
 
 .history-list {
+  border-top: 1px solid var(--border);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1106,7 +1107,8 @@ kbd {
   padding: 0.25rem 0.75rem 0.25rem 1.125rem;
 }
 
-.history-foot .btn {
+.history-actions {
+  display: flex;
   margin-left: auto;
 }
 
@@ -1220,7 +1222,7 @@ kbd {
     padding: 1.25rem 1.5rem;
   }
 
-  .words-summary,
+  .fold-summary,
   .words-body {
     padding-inline: 1.5rem;
   }
@@ -1477,7 +1479,7 @@ kbd {
     margin-top: 0.5rem;
   }
 
-  .words-summary,
+  .fold-summary,
   .history-foot {
     min-height: 2.25rem;
     padding-block: 0.25rem;

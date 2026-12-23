@@ -36,7 +36,7 @@ export function Words({ lists, onChange }: { lists: WordLists; onChange(next: Wo
 
   return (
     <details className="card words">
-      <summary className="words-summary">
+      <summary className="fold-summary">
         <span className="label">
           Your words
           {total > 0 ? <span className="badge">{total}</span> : null}
