@@ -63,9 +63,10 @@ import {
 import { detectDirection, type Direction } from "../lib/translation/direction";
 import type { Formality, Segment, TargetVariety } from "../lib/translation/types";
 
-const VARIETIES: { value: TargetVariety; label: string }[] = [
-  { value: "mainland", label: "Mainland" },
-  { value: "sg-my", label: "Singapore/Malaysia" },
+/** `short` is for narrow screens. */
+const VARIETIES: { value: TargetVariety; label: string; short: string }[] = [
+  { value: "mainland", label: "Mainland", short: "Mainland" },
+  { value: "sg-my", label: "Singapore/Malaysia", short: "SG/MY" },
 ];
 
 const FORMALITY_OPTIONS: { value: Formality | undefined; label: string }[] = [
@@ -551,6 +552,7 @@ function App({ version, reload }: VersionProps) {
       : "";
 
   const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+  const [from, to] = toEnglish ? ["Chinese", "English"] : ["English", "Chinese"];
   const resultToEnglish = (result?.direction ?? direction) === "zh-en";
   const varietyLabel = (value: TargetVariety) => VARIETIES.find((v) => v.value === value)?.label;
 
@@ -571,66 +573,45 @@ function App({ version, reload }: VersionProps) {
     >
     <form ref={formRef} className="workspace" onSubmit={submit} noValidate>
       <div className="toolbar">
-        <div className="direction">
-          <span className="lang">{toEnglish ? "Chinese" : "English"}</span>
+        <button
+          type="button"
+          className="direction"
+          aria-label={`Direction: ${from} to ${to}. Switch to ${to} to ${from}.`}
+          title={`Switch to ${to} to ${from}`}
+          disabled={loading}
+          onClick={() => setCorrected(toEnglish ? "en-zh" : "zh-en")}
+        >
+          {from}
           <ArrowRightIcon />
-          {toEnglish ? <span className="lang">English</span> : (
-          <fieldset className="segmented">
+          <span className="direction-to">{to}</span>
+          <SwapIcon />
+        </button>
+        {toEnglish ? null : (
+          <fieldset className="segmented segmented--variety">
             <legend className="sr-only">Target variety</legend>
             {VARIETIES.map((v) => (
-              <label key={v.value} className="segment">
+              <label key={v.value} className="segment" title={v.label}>
                 <input
                   type="radio"
                   name="variety"
                   value={v.value}
+                  aria-label={v.label}
                   checked={variety === v.value}
                   onChange={() => chooseVariety(v.value)}
                 />
-                <span>{v.label}</span>
+                <span className="variety-long">{v.label}</span>
+                <span className="variety-short">{v.short}</span>
               </label>
             ))}
           </fieldset>
-          )}
-        </div>
-        <div className="action">
-          <p className="keys" aria-hidden="true">
-            <kbd>{isMac ? "⌘" : "Ctrl"}</kbd>
-            <kbd>Enter</kbd>
-          </p>
-          <button
-            type="submit"
-            className="btn btn--primary btn--translate"
-            disabled={!canSubmit}
-            aria-busy={loading}
-            aria-describedby="keys-hint"
-          >
-            {loading ? "Translating…" : "Translate"}
-          </button>
-          <span id="keys-hint" className="sr-only">
-            Ctrl or Command plus Enter also translates.
-          </span>
-        </div>
+        )}
       </div>
 
       <section className="card pane pane--source">
         <div className="pane-head">
-          <div className="source-head">
-            <label className="label" htmlFor="source">
-              Source text
-            </label>
-            {sourceText.trim() !== "" ? (
-              <button
-                type="button"
-                className="pill pill--language"
-                aria-label={`Reading this as ${toEnglish ? "Chinese" : "English"}. Switch to ${toEnglish ? "English" : "Chinese"}.`}
-                disabled={loading}
-                onClick={() => setCorrected(toEnglish ? "en-zh" : "zh-en")}
-              >
-                {toEnglish ? "Chinese" : "English"}
-                <SwapIcon />
-              </button>
-            ) : null}
-          </div>
+          <label className="label" htmlFor="source">
+            Source text
+          </label>
           <span className={`count count--${counterState}`}>
             {sourceCount.toLocaleString("en-US")} / {MAX_SOURCE_CHARS.toLocaleString("en-US")}
           </span>
@@ -675,8 +656,10 @@ function App({ version, reload }: VersionProps) {
                 : ""}
           </p>
           {toEnglish ? null : (
-          <fieldset className="tone">
-            <legend className="label label--small">Tone</legend>
+          <div className="tone" role="radiogroup" aria-labelledby="tone-label">
+            <span className="label label--small" id="tone-label">
+              Tone
+            </span>
             <div className="segmented segmented--three">
               {FORMALITY_OPTIONS.map((f) => (
                 <label key={f.label} className="segment">
@@ -691,10 +674,29 @@ function App({ version, reload }: VersionProps) {
                 </label>
               ))}
             </div>
-          </fieldset>
+          </div>
           )}
         </div>
       </section>
+
+      <div className="action">
+        <p className="keys" aria-hidden="true">
+          <kbd>{isMac ? "⌘" : "Ctrl"}</kbd>
+          <kbd>Enter</kbd>
+        </p>
+        <button
+          type="submit"
+          className="btn btn--primary btn--translate"
+          disabled={!canSubmit}
+          aria-busy={loading}
+          aria-describedby="keys-hint"
+        >
+          {loading ? "Translating…" : "Translate"}
+        </button>
+        <span id="keys-hint" className="sr-only">
+          Ctrl or Command plus Enter also translates.
+        </span>
+      </div>
 
       <section ref={resultRef} tabIndex={-1} className="card pane pane--result" aria-label={resultToEnglish ? "English" : "Natural Chinese"}>
         <div className="pane-head">

@@ -668,22 +668,23 @@ describe("Chinese to English", () => {
     // Reopening it later brings the direction back.
     setSource("hello");
     fireEvent.click(screen.getByRole("button", { name: /To English$/ }));
-    expect(screen.getByRole("button", { name: /reading this as Chinese/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /direction: Chinese to English/i })).toBeTruthy();
     expect(screen.getByRole("region", { name: "English" })).toBeTruthy();
   });
 
   it("lets the guess be corrected, until the text changes language", async () => {
     render(<Translator />);
-    expect(screen.queryByRole("button", { name: /reading this as/i })).toBeNull();
+    // Shown before anything is typed too.
+    expect(screen.getByRole("button", { name: /direction: English to Chinese/i })).toBeTruthy();
     setSource("meeting 改到 Friday");
-    fireEvent.click(screen.getByRole("button", { name: /reading this as English/i }));
+    fireEvent.click(screen.getByRole("button", { name: /direction: English to Chinese/i }));
     go();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(sent(0).direction).toBe("zh-en");
 
     setSource("好的，没问题");
     setSource("Can or not?");
-    expect(screen.getByRole("button", { name: /reading this as English/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /direction: English to Chinese/i })).toBeTruthy();
   });
 });
 

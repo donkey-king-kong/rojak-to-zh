@@ -8,7 +8,7 @@ The owner sends Chinese messages with this tool and then gets Chinese replies. R
 
 ## Decision
 
-- The app detects the direction from the source text: more Chinese characters than Latin words means Chinese to English. A language button beside "Source text" corrects a wrong guess; the correction lapses when the text is cleared or changes language.
+- The app detects the direction from the source text: more Chinese characters than Latin words means Chinese to English. A direction button at the top ("English → Chinese") says which way it goes and corrects a wrong guess; the correction lapses when the text is cleared or changes language.
 - Chinese to English has its own system prompt: plain, natural English that keeps the sender's tone, with no notes. It accepts simplified and traditional characters.
 - The target variety, tone choice and word lists shape Chinese to send, so they are hidden and not sent. The context note still applies, for example to say how a name is spelled.
 - `POST /api/translate` takes an optional `direction`: `en-zh` (the default) or `zh-en`. English output has no pinyin, so `pinyin` is `null` and there is no second request, even for long text.

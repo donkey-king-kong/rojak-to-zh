@@ -35,18 +35,20 @@ Radii: 14px cards, 10px controls, 9px segments, pills for badges. Shadows are so
 - **Top bar:** mark (jade tile with 中, `app/icons.tsx`), wordmark with "-to-" muted, theme toggle as an icon button.
 - **Segmented control:** two radio segments on a `--surface-2` track; the checked one lifts to `--surface`.
 - **Panes:** cards with a 3.75rem head (label left, count or Pinyin switch right) separated by a hairline; the result pane has a foot with the status and Copy.
-- **Language button:** a pill beside "Source text" with the detected language and a swap icon; appears once there is text.
+- **Direction button:** first in the toolbar, always shown: "English → Chinese" or "Chinese → English" with the target in jade and a swap icon. The variety selector follows it only when the target is Chinese.
 - **English result:** the UI face at 1.375rem (1.125rem past 200 characters), a step under the Chinese.
 - **Tone:** a three-part segmented control under the context note, on a `--bg` track because it sits in the `--surface-2` well.
 - **Your words:** a folded card under the panes; add a word with its rule, remove it from its pill.
 - **Recent translations:** one card under the panes; hairline rows with the Chinese first, then the source text and time, each cut to one line. Hidden when empty.
 - **New version:** a secondary button with the lift shadow, floating at the bottom centre so nothing shifts; only when a newer version is deployed and the page has text or a result.
-- **Buttons:** primary (jade, full width on phones), secondary (surface with strong border), icon. 44px minimum height everywhere.
+- **Buttons:** primary (jade, full width on phones), secondary (surface with strong border), icon. 44px minimum height, except in a narrow window with a mouse (see Layout).
 - **Icons:** one drawn family, 24px grid, 1.75 stroke, round caps. No emoji or glyph icons.
 
 ## Layout
 
-Phone: source card, variety selector, full-width Translate, result card, stacked. From 56rem: a toolbar row (English → variety on the left, keyboard hint and Translate on the right) above two equal panes side by side, max width 76rem.
+Narrow (under 56rem): direction and variety in one row, source card, full-width Translate, result card, stacked. Labels sit beside their fields, the source text grows with its content, and its heading is for screen readers only. From 56rem: a toolbar row (direction and variety on the left, keyboard hint and Translate on the right) above two equal panes side by side, max width 76rem.
+
+Narrow with a mouse (the menu bar popup, 440 × 680): controls thin down to 30–36px and long source text scrolls in place, so the result and Copy are visible without scrolling the page. Touch keeps 44px.
 
 ## Motion
 
