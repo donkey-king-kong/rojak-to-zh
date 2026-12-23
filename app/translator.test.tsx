@@ -584,6 +584,16 @@ describe("recent translations", () => {
     expect(window.localStorage.getItem("rojak.history")).toBeNull();
   });
 
+  it("starts folded, and opens from its heading", async () => {
+    store(saved("a", "Eat already?", "吃了吗？"));
+    const user = userEvent.setup();
+    render(<Translator />);
+    const details = list()!.querySelector("details")!;
+    expect(details.open).toBe(false);
+    await user.click(screen.getByText("Recent translations"));
+    expect(details.open).toBe(true);
+  });
+
   it("shows five first, and the rest on request", () => {
     store(...Array.from({ length: 7 }, (_, i) => saved(`${i}`, `text ${i}`, "好")));
     render(<Translator />);
