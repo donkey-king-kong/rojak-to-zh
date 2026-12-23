@@ -1,3 +1,4 @@
+import type { Direction } from "../translation/direction";
 import { validateSegments } from "../translation/segments";
 import { isFormality, type Formality, type Segment, type TargetVariety } from "../translation/types";
 
@@ -11,6 +12,8 @@ export type HistoryEntry = {
   at: number;
   sourceText: string;
   contextNote: string;
+  /** Absent means English to Chinese. */
+  direction?: Direction;
   variety: TargetVariety;
   /** Absent when the tone matched the source text. */
   formality?: Formality;
@@ -37,6 +40,7 @@ function parseEntry(value: unknown): HistoryEntry | null {
     at: v.at,
     sourceText: v.sourceText,
     contextNote: v.contextNote,
+    ...(v.direction === "zh-en" && { direction: v.direction }),
     variety: v.variety,
     ...(isFormality(v.formality) && { formality: v.formality }),
     text: v.text,
@@ -79,6 +83,7 @@ function save(entries: HistoryEntry[]): HistoryEntry[] {
 const sameRequest = (a: Omit<HistoryEntry, "id">, b: HistoryEntry) =>
   a.sourceText === b.sourceText &&
   a.contextNote === b.contextNote &&
+  (a.direction ?? "en-zh") === (b.direction ?? "en-zh") &&
   a.variety === b.variety &&
   a.formality === b.formality;
 

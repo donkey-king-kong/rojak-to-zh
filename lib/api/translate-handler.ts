@@ -1,6 +1,7 @@
 import { MissingConfigError } from "../translation/config";
 import { TranslationError, type FailureReason } from "../translation/errors";
 import { LONG_SOURCE_CHARS } from "../translation/prompt";
+import { isDirection } from "../translation/direction";
 import { parseWords } from "../translation/words";
 import type { RateLimiter } from "./rate-limiter";
 import { isFormality, type TargetVariety, type TranslateInput, type Translation, type Usage } from "../translation/types";
@@ -60,13 +61,14 @@ function parseBody(body: unknown): Parsed {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return { ok: false, code: "invalid_input" };
   }
-  const { sourceText, contextNote, targetVariety, formality, ...rest } = body as Record<string, unknown>;
+  const { sourceText, contextNote, targetVariety, formality, direction, ...rest } = body as Record<string, unknown>;
   if (
     typeof sourceText !== "string" ||
     sourceText.trim() === "" ||
     !VARIETIES.includes(targetVariety as TargetVariety) ||
     (contextNote !== undefined && typeof contextNote !== "string") ||
-    (formality !== undefined && !isFormality(formality))
+    (formality !== undefined && !isFormality(formality)) ||
+    (direction !== undefined && !isDirection(direction))
   ) {
     return { ok: false, code: "invalid_input" };
   }
@@ -84,6 +86,7 @@ function parseBody(body: unknown): Parsed {
       sourceText,
       ...(note !== undefined && { contextNote: note }),
       targetVariety: targetVariety as TargetVariety,
+      ...(direction === "zh-en" && { direction }),
       ...(isFormality(formality) && { formality }),
       ...(keepWords.length > 0 && { keepWords }),
       ...(translateWords.length > 0 && { translateWords }),
@@ -153,7 +156,8 @@ export function createTranslateHandler(deps: TranslateHandlerDeps) {
         { once: true },
       );
     });
-    const withPinyin = length(parsed.input.sourceText) <= LONG_SOURCE_CHARS;
+    const toEnglish = parsed.input.direction === "zh-en";
+    const withPinyin = !toEnglish && length(parsed.input.sourceText) <= LONG_SOURCE_CHARS;
     try {
       const { translation, segments, usage } = await Promise.race([
         deps.translate(parsed.input, { signal, withPinyin }),
@@ -167,7 +171,7 @@ export function createTranslateHandler(deps: TranslateHandlerDeps) {
         translation,
         pinyin: segments,
         costUsd,
-        ...(!withPinyin && { pinyinLater: true }),
+        ...(!withPinyin && !toEnglish && { pinyinLater: true }),
       });
     } catch (error) {
       // A missing LLM_* variable is a deploy mistake, not a passing failure.

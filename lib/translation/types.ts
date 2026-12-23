@@ -1,3 +1,5 @@
+import type { Direction } from "./direction";
+
 export type TargetVariety = "mainland" | "sg-my";
 
 /** A register the owner asks for. Absent means: match the source text (ADR-0012). */
@@ -6,6 +8,8 @@ export const FORMALITIES: readonly Formality[] = ["casual", "polite"];
 export const isFormality = (value: unknown): value is Formality => FORMALITIES.includes(value as Formality);
 
 export type TranslateInput = {
+  /** Absent means `en-zh`. In `zh-en` only the source text and context note are used. */
+  direction?: Direction;
   sourceText: string;
   contextNote?: string;
   targetVariety: TargetVariety;

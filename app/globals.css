@@ -484,6 +484,13 @@ kbd {
   color: var(--text-3);
 }
 
+/* Chinese to English has no variety, and on a phone nothing else to show here. */
+@media (max-width: 55.99rem) {
+  .direction:not(:has(.segmented)) {
+    display: none;
+  }
+}
+
 /* On a phone the selector needs the full width; the direction is obvious. */
 .direction > .lang,
 .direction > svg {
@@ -595,6 +602,21 @@ kbd {
   min-height: 3.75rem;
   padding: 0.5rem 0.75rem 0.5rem 1.125rem;
   border-bottom: 1px solid var(--border);
+}
+
+.source-head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.pill--language {
+  gap: 0.25rem;
+  padding: 0 0.625rem;
+}
+
+.pill--language:disabled {
+  cursor: progress;
 }
 
 .count {
@@ -800,6 +822,19 @@ kbd {
   font-size: 1.1875rem;
   line-height: 1.8;
   font-weight: 400;
+}
+
+/* English runs wider than Chinese, so it is set a step smaller. */
+.result.result--en {
+  font-family: var(--font-ui);
+  font-size: 1.375rem;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.result.result--en.result--long {
+  font-size: 1.125rem;
+  line-height: 1.6;
 }
 
 /* Pinyin sits above each character; the extra leading is its room. */
@@ -1023,6 +1058,11 @@ kbd {
   font-size: 1.0625rem;
   font-weight: 500;
   transition: color 150ms var(--ease);
+}
+
+.history-zh--en {
+  font-family: var(--font-ui);
+  font-size: 1rem;
 }
 
 .history-source {

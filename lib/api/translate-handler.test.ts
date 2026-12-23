@@ -451,3 +451,23 @@ describe("formality", () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe("direction", () => {
+  it("translates long Chinese to English in one step, without pinyin", async () => {
+    const seen: unknown[] = [];
+    const { handler } = setup({
+      translate: async (input, options) => {
+        seen.push(input.direction, options.withPinyin);
+        return { translation: "Hello", segments: null };
+      },
+    });
+    const res = await handler(req({ ...valid, direction: "zh-en", sourceText: "好".repeat(LONG_SOURCE_CHARS + 1) }));
+    expect(await res.json()).toEqual({ translation: "Hello", pinyin: null, costUsd: null });
+    expect(seen).toEqual(["zh-en", false]);
+  });
+
+  it("rejects an unknown direction", async () => {
+    const { handler } = setup();
+    expect((await handler(req({ ...valid, direction: "zh-fr" }))).status).toBe(400);
+  });
+});

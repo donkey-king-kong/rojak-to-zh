@@ -1,3 +1,4 @@
+import type { Direction } from "../translation/direction";
 import { validateSegments } from "../translation/segments";
 import type { Formality, Segment, TargetVariety } from "../translation/types";
 
@@ -19,6 +20,7 @@ export type TranslateRequest = {
   sourceText: string;
   contextNote?: string;
   targetVariety: TargetVariety;
+  direction?: Direction;
   formality?: Formality;
   keepWords?: string[];
   translateWords?: string[];
@@ -92,6 +94,7 @@ export async function requestTranslation(
         sourceText: request.sourceText,
         ...(note !== undefined && { contextNote: note }),
         targetVariety: request.targetVariety,
+        ...(request.direction === "zh-en" && { direction: request.direction }),
         ...(request.formality && { formality: request.formality }),
         ...(request.keepWords?.length && { keepWords: request.keepWords }),
         ...(request.translateWords?.length && { translateWords: request.translateWords }),

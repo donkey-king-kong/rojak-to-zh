@@ -68,12 +68,12 @@ export function History({
         {rows.map((entry) => (
           <li key={entry.id} className="history-row">
             <button type="button" className="history-open" disabled={busy} onClick={() => onOpen(entry)}>
-              <span className="history-zh" lang="zh-Hans">
+              <span className={entry.direction === "zh-en" ? "history-zh history-zh--en" : "history-zh"} lang={entry.direction === "zh-en" ? "en" : "zh-Hans"}>
                 {entry.text}
               </span>
               <span className="history-source">{entry.sourceText}</span>
               <span className="history-meta">
-                {formatWhen(entry.at)} · {varietyLabel(entry.variety)}
+                {formatWhen(entry.at)} · {entry.direction === "zh-en" ? "To English" : varietyLabel(entry.variety)}
                 {entry.formality ? ` · ${entry.formality === "polite" ? "Polite" : "Casual"}` : ""}
               </span>
             </button>

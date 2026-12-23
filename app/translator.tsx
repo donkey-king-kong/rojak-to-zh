@@ -26,6 +26,7 @@ import {
   Mark,
   MoonIcon,
   SunIcon,
+  SwapIcon,
   WalletIcon,
 } from "./icons";
 import {
@@ -56,6 +57,7 @@ import {
   type BalanceOutcome,
   type TranslateOutcome,
 } from "../lib/ui/translate-api";
+import { detectDirection, type Direction } from "../lib/translation/direction";
 import type { Formality, Segment, TargetVariety } from "../lib/translation/types";
 
 const VARIETIES: { value: TargetVariety; label: string }[] = [
@@ -75,6 +77,7 @@ const COPIED_MS = 2000;
 const WRONG_PASSWORD = "That password isn't right. Please try again.";
 /** Past this many characters the result switches from sign size to reading size. */
 const LONG_RESULT_CHARS = 140;
+const LONG_ENGLISH_CHARS = 200;
 /** HTTP headers can only carry printable ASCII safely. */
 const HEADER_SAFE = /^[\x20-\x7E]+$/;
 
@@ -270,6 +273,8 @@ function App() {
   const [gateMessage, setGateMessage] = useState<string | null>(null);
   const [variety, setVariety] = useState<TargetVariety>(() => loadVariety());
   const [sourceText, setSourceText] = useState("");
+  // A correction to the detected direction; it lapses when the detection changes.
+  const [corrected, setCorrected] = useState<Direction | null>(null);
   const [contextNote, setContextNote] = useState("");
   // Belongs to the message, so unlike the variety it is not remembered.
   const [formality, setFormality] = useState<Formality | undefined>();
@@ -277,6 +282,7 @@ function App() {
   const [result, setResult] = useState<{
     text: string;
     pinyin: Segment[] | null;
+    direction: Direction;
     variety: TargetVariety;
     costUsd: number | null;
   } | null>(null);
@@ -333,6 +339,9 @@ function App() {
     };
   }, [password, balanceTick]);
 
+  const detected = detectDirection(sourceText);
+  const direction = corrected !== null && corrected !== detected ? corrected : detected;
+  const toEnglish = direction === "zh-en";
   const sourceCount = countChars(sourceText);
   const noteCount = countChars(contextNote);
   const sourceOver = sourceCount > MAX_SOURCE_CHARS;
@@ -358,6 +367,11 @@ function App() {
     saveVariety(next);
   }
 
+  function changeSource(next: string) {
+    if (next.trim() === "" || detectDirection(next) !== detected) setCorrected(null);
+    setSourceText(next);
+  }
+
   function changeWords(next: WordLists) {
     setWords(next);
     saveWords(next);
@@ -375,10 +389,10 @@ function App() {
       password,
       sourceText,
       contextNote,
+      direction,
       targetVariety: variety,
-      formality,
-      keepWords: words.keep,
-      translateWords: words.translate,
+      // The rest shapes Chinese to send; it says nothing about Chinese received.
+      ...(!toEnglish && { formality, keepWords: words.keep, translateWords: words.translate }),
     });
     if (run !== runRef.current) return;
     if (outcome.ok) {
@@ -396,11 +410,12 @@ function App() {
       const translated = {
         text: outcome.translation,
         pinyin: later.pinyin,
+        direction,
         variety,
         costUsd: costs.length ? costs.reduce((a, b) => a + b, 0) : null,
       };
       setResult(translated);
-      setHistory(addHistory({ at: Date.now(), sourceText, contextNote, formality, ...translated }));
+      setHistory(addHistory({ at: Date.now(), sourceText, contextNote, ...(!toEnglish && { formality }), ...translated }));
       return;
     }
     setLoading(false);
@@ -413,11 +428,13 @@ function App() {
 
   /** Puts an earlier translation back as it was, without another request. */
   function reopen(entry: HistoryEntry) {
+    const entryDirection = entry.direction ?? "en-zh";
     setSourceText(entry.sourceText);
+    setCorrected(entryDirection);
     setContextNote(entry.contextNote);
     setVariety(entry.variety);
     setFormality(entry.formality);
-    setResult({ text: entry.text, pinyin: entry.pinyin, variety: entry.variety, costUsd: entry.costUsd });
+    setResult({ text: entry.text, pinyin: entry.pinyin, direction: entryDirection, variety: entry.variety, costUsd: entry.costUsd });
     setError(null);
     setCopyState("idle");
     resultRef.current?.focus();
@@ -504,6 +521,7 @@ function App() {
       : "";
 
   const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+  const resultToEnglish = (result?.direction ?? direction) === "zh-en";
   const varietyLabel = (value: TargetVariety) => VARIETIES.find((v) => v.value === value)?.label;
 
   function resetSpending() {
@@ -523,8 +541,9 @@ function App() {
     <form ref={formRef} className="workspace" onSubmit={submit} noValidate>
       <div className="toolbar">
         <div className="direction">
-          <span className="lang">English</span>
+          <span className="lang">{toEnglish ? "Chinese" : "English"}</span>
           <ArrowRightIcon />
+          {toEnglish ? <span className="lang">English</span> : (
           <fieldset className="segmented">
             <legend className="sr-only">Target variety</legend>
             {VARIETIES.map((v) => (
@@ -540,6 +559,7 @@ function App() {
               </label>
             ))}
           </fieldset>
+          )}
         </div>
         <div className="action">
           <p className="keys" aria-hidden="true">
@@ -563,9 +583,23 @@ function App() {
 
       <section className="card pane pane--source">
         <div className="pane-head">
-          <label className="label" htmlFor="source">
-            Source text
-          </label>
+          <div className="source-head">
+            <label className="label" htmlFor="source">
+              Source text
+            </label>
+            {sourceText.trim() !== "" ? (
+              <button
+                type="button"
+                className="pill pill--language"
+                aria-label={`Reading this as ${toEnglish ? "Chinese" : "English"}. Switch to ${toEnglish ? "English" : "Chinese"}.`}
+                disabled={loading}
+                onClick={() => setCorrected(toEnglish ? "en-zh" : "zh-en")}
+              >
+                {toEnglish ? "Chinese" : "English"}
+                <SwapIcon />
+              </button>
+            ) : null}
+          </div>
           <span className={`count count--${counterState}`}>
             {sourceCount.toLocaleString("en-US")} / {MAX_SOURCE_CHARS.toLocaleString("en-US")}
           </span>
@@ -575,9 +609,9 @@ function App() {
           ref={sourceRef}
           className="source"
           value={sourceText}
-          onChange={(e) => setSourceText(e.target.value)}
+          onChange={(e) => changeSource(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Paste Rojak or Standard English here"
+          placeholder="Paste English to send, or Chinese to read"
           aria-describedby="source-limit"
           aria-invalid={sourceOver}
           rows={7}
@@ -597,7 +631,7 @@ function App() {
             value={contextNote}
             onChange={(e) => setContextNote(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="e.g. texting my boss"
+            placeholder={toEnglish ? "e.g. reply from my landlord" : "e.g. texting my boss"}
             aria-describedby="note-hint"
             aria-invalid={noteOver}
             autoComplete="off"
@@ -609,6 +643,7 @@ function App() {
                 ? `${noteCount} / ${MAX_NOTE_CHARS}`
                 : ""}
           </p>
+          {toEnglish ? null : (
           <fieldset className="tone">
             <legend className="label label--small">Tone</legend>
             <div className="segmented segmented--three">
@@ -626,14 +661,15 @@ function App() {
               ))}
             </div>
           </fieldset>
+          )}
         </div>
       </section>
 
-      <section ref={resultRef} tabIndex={-1} className="card pane pane--result" aria-label="Natural Chinese">
+      <section ref={resultRef} tabIndex={-1} className="card pane pane--result" aria-label={resultToEnglish ? "English" : "Natural Chinese"}>
         <div className="pane-head">
           <h2 className="label">
-            Natural Chinese
-            <span className="badge">{varietyLabel(result?.variety ?? variety)}</span>
+            {resultToEnglish ? "English" : "Natural Chinese"}
+            {resultToEnglish ? null : <span className="badge">{varietyLabel(result?.variety ?? variety)}</span>}
           </h2>
           {result?.pinyin ? (
             <button
@@ -676,16 +712,17 @@ function App() {
               <p
                 className={[
                   "result",
-                  countChars(result.text) > LONG_RESULT_CHARS && "result--long",
+                  countChars(result.text) > (resultToEnglish ? LONG_ENGLISH_CHARS : LONG_RESULT_CHARS) && "result--long",
+                  resultToEnglish && "result--en",
                   result.pinyin && showPinyin && "result--ruby",
                 ]
                   .filter(Boolean)
                   .join(" ")}
-                lang="zh-Hans"
+                lang={resultToEnglish ? "en" : "zh-Hans"}
               >
                 {result.pinyin && showPinyin ? <Ruby segments={result.pinyin} /> : result.text}
               </p>
-              {result.pinyin ? null : (
+              {result.pinyin || resultToEnglish ? null : (
                 <p className="muted small">Pinyin unavailable for this one.</p>
               )}
             </div>
