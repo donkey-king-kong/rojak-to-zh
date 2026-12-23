@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Translator } from "./translator";
@@ -684,5 +684,122 @@ describe("Chinese to English", () => {
     setSource("好的，没问题");
     setSource("Can or not?");
     expect(screen.getByRole("button", { name: /reading this as English/i })).toBeTruthy();
+  });
+});
+
+describe("new version", () => {
+  beforeEach(() => {
+    unlocked();
+    window.sessionStorage.clear();
+  });
+
+  /** Renders version "old" while the site serves `live()`; `comeBack` returns to the tab. */
+  function open(live: () => Promise<Response>, version = "old") {
+    const reload = vi.fn();
+    const check = vi.fn(live);
+    const others = window.fetch;
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+      String(url).includes("/api/version") ? check() : others(url, init),
+    );
+    const view = render(<Translator version={version} reload={reload} />);
+    return { reload, check, unmount: view.unmount };
+  }
+  const serves = (version: string | null) => async () => jsonResponse({ version });
+  const comeBack = () => fireEvent(window, new Event("focus"));
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+  const button = () => screen.queryByRole("button", { name: /new version/i });
+
+  it("reloads by itself when nothing is typed or shown", async () => {
+    const { reload } = open(serves("new"));
+    comeBack();
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(button()).toBeNull();
+  });
+
+  it("does nothing on the current version, when the check fails, or without a version", async () => {
+    for (const [live, version] of [
+      [serves("old"), "old"],
+      [serves(null), "old"],
+      [async () => new Response("nope", { status: 500 }), "old"],
+      [async () => Promise.reject(new TypeError("offline")), "old"],
+      [serves("new"), ""],
+    ] as const) {
+      const { reload, check, unmount } = open(live, version);
+      comeBack();
+      await settle();
+      expect(check).toHaveBeenCalledTimes(version ? 1 : 0);
+      expect(reload).not.toHaveBeenCalled();
+      expect(button()).toBeNull();
+      unmount();
+    }
+  });
+
+  it("offers a button over typed text, and brings the text back after refreshing", async () => {
+    const { reload, unmount } = open(serves("new"));
+    fireEvent.click(screen.getByRole("radio", { name: "Polite" }));
+    setSource("Can tapau or not?");
+    fireEvent.change(screen.getByLabelText(/context note/i), { target: { value: "to my boss" } });
+    comeBack();
+    await waitFor(() => expect(button()).toBeTruthy());
+    expect(reload).not.toHaveBeenCalled();
+
+    fireEvent.click(button()!);
+    expect(reload).toHaveBeenCalledTimes(1);
+    unmount();
+
+    render(<Translator version="new" />);
+    expect((screen.getByLabelText(/source text/i) as HTMLTextAreaElement).value).toBe("Can tapau or not?");
+    expect((screen.getByLabelText(/context note/i) as HTMLInputElement).value).toBe("to my boss");
+    expect((screen.getByRole("radio", { name: "Polite" }) as HTMLInputElement).checked).toBe(true);
+    // Kept only for that one refresh.
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain("tapau");
+  });
+
+  it("doesn't reload over a half-typed word or password", async () => {
+    window.localStorage.clear();
+    const { reload } = open(serves("new"));
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: "half" } });
+    comeBack();
+    await waitFor(() => expect(button()).toBeTruthy());
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("waits for a running translation, then offers the button beside its result", async () => {
+    let finish!: (r: Response) => void;
+    fetchMock.mockImplementation(() => new Promise((r) => (finish = r)));
+    const { reload } = open(serves("new"));
+    setSource("Can tapau or not?");
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    setSource("");
+    comeBack();
+    await settle();
+    expect(reload).not.toHaveBeenCalled();
+    expect(button()).toBeNull();
+
+    await act(async () => finish(jsonResponse({ translation: "能打包吗？" })));
+    await screen.findByText("能打包吗？", { selector: ".result" });
+    expect(button()).toBeTruthy();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("reloads by itself only once per version, so it can't loop", async () => {
+    const first = open(serves("new"));
+    comeBack();
+    await waitFor(() => expect(first.reload).toHaveBeenCalled());
+    first.unmount();
+
+    // The reload still brought the old page.
+    const second = open(serves("new"));
+    comeBack();
+    await waitFor(() => expect(button()).toBeTruthy());
+    expect(second.reload).not.toHaveBeenCalled();
+  });
+
+  it("checks once when the tab is switched to and focused together", async () => {
+    const { check } = open(serves("old"));
+    fireEvent(document, new Event("visibilitychange"));
+    comeBack();
+    await settle();
+    expect(check).toHaveBeenCalledTimes(1);
   });
 });

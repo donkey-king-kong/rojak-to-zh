@@ -40,6 +40,7 @@ Generic translators translate literally and misread Singlish. This one understan
 - Tone: matches the source text unless the owner picks Casual or Polite for that message (docs/adr/0012).
 - Word lists: the owner can mark English words to always keep or always translate (docs/adr/0011).
 - Recent translations: the last 30 on this device, to reopen, copy or delete.
+- New versions: on coming back to the page, an empty one refreshes itself; otherwise a button offers it and keeps the typed text (docs/adr/0015).
 - Errors the UI must handle: wrong password, text too long, rate limited, translation failed.
 - UI language: English.
 - Terminology: follow GLOSSARY.md (Source text, Context note, Target variety, Kept English, Natural Chinese).

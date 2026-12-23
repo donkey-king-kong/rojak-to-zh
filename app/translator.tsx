@@ -15,7 +15,9 @@ import { addHistory, clearHistory, loadHistory, removeHistory, type HistoryEntry
 import { loadWords, saveWords, type WordLists } from "../lib/ui/words";
 import { rubyUnits } from "../lib/ui/ruby";
 import { spaceReadings } from "../lib/ui/ruby-spacing";
+import { clearDraft, loadDraft, saveDraft } from "../lib/ui/version";
 import { History } from "./history";
+import { useNewVersion } from "./new-version";
 import { Words } from "./words";
 import {
   AlertIcon,
@@ -25,6 +27,7 @@ import {
   LockIcon,
   Mark,
   MoonIcon,
+  RefreshIcon,
   SunIcon,
   SwapIcon,
   WalletIcon,
@@ -83,18 +86,23 @@ const HEADER_SAFE = /^[\x20-\x7E]+$/;
 
 const noopSubscribe = () => () => {};
 
+type VersionProps = { version: string; reload(): void };
+
 /** Renders the app only after hydration, so localStorage state never mismatches. */
-export function Translator() {
+export function Translator({
+  version = process.env.APP_VERSION ?? "",
+  reload = () => window.location.reload(),
+}: Partial<VersionProps>) {
   const mounted = useSyncExternalStore(
     noopSubscribe,
     () => true,
     () => false,
   );
-  return mounted ? <App /> : <Shell actions={null}>{null}</Shell>;
+  return mounted ? <App version={version} reload={reload} /> : <Shell actions={null}>{null}</Shell>;
 }
 
-/** Page frame: header (mark, wordmark, actions) and main. */
-function Shell({ actions, children }: { actions: ReactNode; children: ReactNode }) {
+/** Page frame: header (mark, wordmark, actions), main, and a floating notice. */
+function Shell({ actions, notice, children }: { actions: ReactNode; notice?: ReactNode; children: ReactNode }) {
   return (
     <div className="page">
       <header className="topbar">
@@ -107,6 +115,9 @@ function Shell({ actions, children }: { actions: ReactNode; children: ReactNode 
         <div className="topbar-actions">{actions}</div>
       </header>
       <main className="main">{children}</main>
+      <div className="notice" aria-live="polite">
+        {notice}
+      </div>
     </div>
   );
 }
@@ -268,16 +279,19 @@ function Ruby({ segments }: { segments: Segment[] }) {
 
 type Failure = Extract<TranslateOutcome, { ok: false }>;
 
-function App() {
+function App({ version, reload }: VersionProps) {
+  // Text carried over a refresh to a new version; used once.
+  const [draft] = useState(() => loadDraft());
+  useEffect(clearDraft, []);
   const [password, setPassword] = useState<string | null>(() => loadPassword());
   const [gateMessage, setGateMessage] = useState<string | null>(null);
   const [variety, setVariety] = useState<TargetVariety>(() => loadVariety());
-  const [sourceText, setSourceText] = useState("");
+  const [sourceText, setSourceText] = useState(draft?.sourceText ?? "");
   // A correction to the detected direction; it lapses when the detection changes.
-  const [corrected, setCorrected] = useState<Direction | null>(null);
-  const [contextNote, setContextNote] = useState("");
+  const [corrected, setCorrected] = useState<Direction | null>(draft?.corrected ?? null);
+  const [contextNote, setContextNote] = useState(draft?.contextNote ?? "");
   // Belongs to the message, so unlike the variety it is not remembered.
-  const [formality, setFormality] = useState<Formality | undefined>();
+  const [formality, setFormality] = useState<Formality | undefined>(draft?.formality);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{
     text: string;
@@ -302,6 +316,22 @@ function App() {
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Which translation is current, so late pinyin for an older one is dropped.
   const runRef = useRef(0);
+
+  const newVersion = useNewVersion(version, !loading && !result && !error && !formality, reload);
+
+  function refresh() {
+    saveDraft({ sourceText, contextNote, corrected, formality });
+    reload();
+  }
+
+  // Not during a translation: refreshing would lose it.
+  const notice =
+    newVersion && !loading ? (
+      <button type="button" className="btn btn--secondary" onClick={refresh}>
+        <RefreshIcon />
+        New version, refresh
+      </button>
+    ) : null;
 
   useEffect(() => {
     if (password !== null && focusSourceNext.current) {
@@ -467,7 +497,7 @@ function App() {
 
   if (password === null) {
     return (
-      <Shell actions={<ThemeToggle />}>
+      <Shell actions={<ThemeToggle />} notice={notice}>
       <div className="gate-wrap">
         <form className="card gate" onSubmit={unlock}>
           <span className="gate-icon">
@@ -531,6 +561,7 @@ function App() {
 
   return (
     <Shell
+      notice={notice}
       actions={
         <>
           <SpendPill balance={balance} spent={spent} onReset={resetSpending} />
