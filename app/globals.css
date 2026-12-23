@@ -193,6 +193,26 @@ figure {
   padding: 0.5rem 1.25rem 3rem;
 }
 
+/* Floats, so appearing never moves what is about to be tapped. */
+.notice {
+  position: fixed;
+  z-index: 20;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.notice .btn {
+  white-space: nowrap;
+  box-shadow: var(--shadow-lift);
+  animation: resolve 180ms var(--ease) both;
+}
+
+/* Room to scroll the page's last row clear of it. */
+.page:has(.notice > *) .main {
+  padding-bottom: 5.5rem;
+}
+
 /* ---------- Controls ---------- */
 
 .btn {

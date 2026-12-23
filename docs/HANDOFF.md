@@ -113,6 +113,8 @@ Send the source text as the user message, clearly delimited, and tell the model 
 | `rojak.history` | The 30 most recent translations with their source text, context note, variety, pinyin and cost, until deleted |
 | `rojak.words` | `{ "keep": [], "translate": [] }`: words to keep in English and words to always translate |
 
+Two `sessionStorage` keys last only as long as the tab (ADR-0015): `rojak.draft`, the typed text carried over a refresh and removed right after, and `rojak.reloadedFor`, the version the page last reloaded itself for.
+
 ## Milestones (each one is a PR)
 
 1. **Scaffold.** Next.js (App Router, TypeScript, strict), ESLint, Vitest, `.env.example`, `.gitignore`, a minimal page, and a GitHub Actions CI workflow running lint, typecheck and test on PRs.
@@ -130,7 +132,7 @@ Send the source text as the user message, clearly delimited, and tell the model 
 
 Accounts, history, user word lists, formality switch, alternatives or notes, traditional characters, other front ends (extension, mobile, bot), and a shared rate-limit store.
 
-Added after v1: recent translations, in the browser only (ADR-0010); word lists (ADR-0011); formality switch (ADR-0012); Mac menu bar app (ADR-0013); Chinese to English (ADR-0014).
+Added after v1: recent translations, in the browser only (ADR-0010); word lists (ADR-0011); formality switch (ADR-0012); Mac menu bar app (ADR-0013); Chinese to English (ADR-0014); noticing a new version (ADR-0015).
 
 ## Owner checklist (manual, not code)
 
