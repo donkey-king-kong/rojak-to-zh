@@ -403,6 +403,14 @@ function App({ version, reload }: VersionProps) {
     setSourceText(next);
   }
 
+  /** Empties everything that belongs to one message. The variety is remembered. */
+  function resetMessage() {
+    setSourceText("");
+    setCorrected(null);
+    setContextNote("");
+    setFormality(undefined);
+  }
+
   function changeWords(next: WordLists) {
     setWords(next);
     saveWords(next);
@@ -447,6 +455,9 @@ function App({ version, reload }: VersionProps) {
       };
       setResult(translated);
       setHistory(addHistory({ at: Date.now(), sourceText, contextNote, ...(!toEnglish && { formality }), ...translated }));
+      // Ready for the next message, unless it is already being typed. The
+      // translated one can be reopened from the recent translations.
+      if (sourceRef.current?.value === sourceText) resetMessage();
       return;
     }
     setLoading(false);
