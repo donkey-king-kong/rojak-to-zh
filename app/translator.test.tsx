@@ -197,6 +197,7 @@ describe("submitting", () => {
     await screen.findByText("能打包吗？", { selector: ".result" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
+    setSource("Can or not?");
     fireEvent.keyDown(screen.getByLabelText(/source text/i), { key: "Enter", metaKey: true });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
@@ -212,7 +213,36 @@ describe("submitting", () => {
     expect(busy.disabled).toBe(true);
     resolve(jsonResponse({ translation: "好" }));
     await screen.findByText("好", { selector: ".result" });
+    setSource("Can or not?");
     expect((screen.getByRole("button", { name: /^translate$/i }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("empties the message once translated, keeping the result and the variety", async () => {
+    unlocked();
+    render(<Translator />);
+    fireEvent.click(screen.getByRole("radio", { name: /singapore/i }));
+    fireEvent.click(screen.getByRole("radio", { name: "Polite" }));
+    setSource("Can or not?");
+    fireEvent.change(screen.getByLabelText(/context note/i), { target: { value: "to my boss" } });
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    await screen.findByText("能打包吗？", { selector: ".result" });
+    expect((screen.getByLabelText(/source text/i) as HTMLTextAreaElement).value).toBe("");
+    expect((screen.getByLabelText(/context note/i) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("radio", { name: "Match text" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: /singapore/i }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("keeps the next message when it was typed during the translation", async () => {
+    unlocked();
+    let resolve!: (r: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((r) => (resolve = r)));
+    render(<Translator />);
+    setSource("Can or not?");
+    fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
+    setSource("Next one");
+    resolve(jsonResponse({ translation: "好" }));
+    await screen.findByText("好", { selector: ".result" });
+    expect((screen.getByLabelText(/source text/i) as HTMLTextAreaElement).value).toBe("Next one");
   });
 });
 
@@ -268,6 +298,7 @@ describe("result", () => {
     const short = await screen.findByText("能打包吗？", { selector: ".result" });
     expect(short.className).not.toMatch(/result--long/);
 
+    setSource("Can tapau or not?");
     fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
     const longResult = await screen.findByText(long, { selector: ".result" });
     expect(longResult.className).toMatch(/result--long/);
@@ -451,6 +482,7 @@ describe("spending", () => {
     setSource("ok");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
     expect(await screen.findByText("This translation: US$0.0012")).toBeTruthy();
+    setSource("ok");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
     await screen.findByText("This translation: US$0.0012");
     const stored = JSON.parse(window.localStorage.getItem("rojak.spent") ?? "null");
@@ -645,6 +677,7 @@ describe("tone", () => {
     await screen.findByText("能打包吗？", { selector: ".result" });
     expect(sent(0)).not.toHaveProperty("formality");
 
+    setSource("Can help or not?");
     fireEvent.click(screen.getByRole("radio", { name: "Polite" }));
     fireEvent.click(screen.getByRole("button", { name: /^translate$/i }));
     await screen.findByText("能打包吗？", { selector: ".result" });

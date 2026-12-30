@@ -38,6 +38,7 @@ Generic translators translate literally and misread Singlish. This one understan
 - Spending: the header shows the DeepSeek balance left; tapping it shows topped-up and free credit and the US$ spent from this device (resettable). DeepSeek has no spend-history API, so spend is priced per request (docs/adr/0009).
 - Direction: detected from the source text, with a button to correct it. Chinese to English shows no pinyin, variety, tone or word lists.
 - Tone: matches the source text unless the owner picks Casual or Polite for that message (docs/adr/0012).
+- After a translation, the source text, context note, tone and any direction correction reset for the next message; the result stays. A failed translation keeps them.
 - Word lists: the owner can mark English words to always keep or always translate (docs/adr/0011).
 - Recent translations: the last 30 on this device, to reopen, copy or delete.
 - New versions: on coming back to the page, an empty one refreshes itself; otherwise a button offers it and keeps the typed text (docs/adr/0015).
