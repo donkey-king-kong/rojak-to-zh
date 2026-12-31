@@ -120,12 +120,12 @@ export function buildSystemPrompt(targetVariety: TargetVariety, options: PromptO
 }
 
 /**
- * Replaces the "<" of any literal source_text / context_note tag (open or
+ * Replaces the "<" of any literal delimiter tag, such as source_text (open or
  * close, any case, optional spaces) with a full-width "＜", so user text can't
  * close its own delimiters and smuggle in instructions.
  */
 export function neutraliseDelimiters(text: string): string {
-  return text.replace(/<(?=\s*\/?\s*(?:source_text|context_note|chinese_text|keep_english|always_translate)\s*>)/gi, "＜");
+  return text.replace(/<(?=\s*\/?\s*(?:source_text|context_note|chinese_text|english_text|description|keep_english|always_translate)\s*>)/gi, "＜");
 }
 
 export function buildPrompt(input: TranslateInput, options: PromptOptions = {}): ChatMessage[] {

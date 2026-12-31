@@ -13,6 +13,8 @@ import type { ChatClient } from "./types";
  *   model allows up to 384K, and only tokens actually produced are billed.
  */
 export const TRANSLATION_TEMPERATURE = 1.3;
+/** Explanations and word finding: at 1.3 the English sometimes came out garbled (ADR-0016). */
+export const ASSIST_TEMPERATURE = 0.3;
 export const MAX_OUTPUT_TOKENS = 65_536;
 export const PROVIDER_EXTRA_BODY = {
   thinking: { type: "disabled" },
@@ -38,13 +40,13 @@ function required(env: LlmEnv, name: string): string {
 /** Builds the chat client from LLM_BASE_URL, LLM_API_KEY and LLM_MODEL. */
 export function createChatClientFromEnv(
   env: LlmEnv,
-  options: { fetch?: typeof fetch } = {},
+  options: { fetch?: typeof fetch; temperature?: number } = {},
 ): ChatClient {
   return createOpenAICompatibleClient({
     baseUrl: required(env, "LLM_BASE_URL"),
     apiKey: required(env, "LLM_API_KEY"),
     model: required(env, "LLM_MODEL"),
-    temperature: TRANSLATION_TEMPERATURE,
+    temperature: options.temperature ?? TRANSLATION_TEMPERATURE,
     extraBody: PROVIDER_EXTRA_BODY,
     fetch: options.fetch,
   });

@@ -16,6 +16,8 @@ import { loadWords, saveWords, type WordLists } from "../lib/ui/words";
 import { rubyUnits } from "../lib/ui/ruby";
 import { spaceReadings } from "../lib/ui/ruby-spacing";
 import { clearDraft, loadDraft, saveDraft } from "../lib/ui/version";
+import { Explanation } from "./explain";
+import { FindWord } from "./find-word";
 import { History } from "./history";
 import { useNewVersion } from "./new-version";
 import { Words } from "./words";
@@ -24,6 +26,7 @@ import {
   ArrowRightIcon,
   CheckIcon,
   CopyIcon,
+  ExplainIcon,
   LockIcon,
   Mark,
   MoonIcon,
@@ -50,6 +53,7 @@ import {
 } from "../lib/ui/storage";
 import {
   countChars,
+  failureText,
   formatCost,
   formatUsd,
   MAX_NOTE_CHARS,
@@ -214,7 +218,7 @@ function SpendPill({
             </button>
           </div>
           <p className="muted small">
-            Worked out from each translation&apos;s tokens and DeepSeek&apos;s prices. The DeepSeek console has the
+            Worked out from each request&apos;s tokens and DeepSeek&apos;s prices. The DeepSeek console has the
             exact record, across all devices.
           </p>
         </div>
@@ -295,12 +299,17 @@ function App({ version, reload }: VersionProps) {
   const [formality, setFormality] = useState<Formality | undefined>(draft?.formality);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{
+    /** Tells results apart, so an explanation never outlives its own. */
+    id: number;
+    sourceText: string;
+    contextNote: string;
     text: string;
     pinyin: Segment[] | null;
     direction: Direction;
     variety: TargetVariety;
     costUsd: number | null;
   } | null>(null);
+  const [explaining, setExplaining] = useState(false);
   const [balance, setBalance] = useState<BalanceOutcome | null>(null);
   const [balanceTick, setBalanceTick] = useState(0);
   const [spent, setSpent] = useState<Spent | null>(() => loadSpent());
@@ -317,6 +326,7 @@ function App({ version, reload }: VersionProps) {
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Which translation is current, so late pinyin for an older one is dropped.
   const runRef = useRef(0);
+  const resultId = useRef(0);
 
   const newVersion = useNewVersion(version, !loading && !result && !error && !formality, reload);
 
@@ -416,6 +426,12 @@ function App({ version, reload }: VersionProps) {
     saveWords(next);
   }
 
+  /** Adds one request to what this device has spent. */
+  function countCost(usd: number | null) {
+    if (usd !== null) setSpent(addSpent(usd, new Date().toISOString().slice(0, 10)));
+    setBalanceTick((n) => n + 1);
+  }
+
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     if (!canSubmit || password === null) return;
@@ -423,6 +439,7 @@ function App({ version, reload }: VersionProps) {
     setLoading(true);
     setError(null);
     setResult(null);
+    setExplaining(false);
     setCopyState("idle");
     const outcome = await requestTranslation({
       password,
@@ -435,15 +452,14 @@ function App({ version, reload }: VersionProps) {
     });
     if (run !== runRef.current) return;
     if (outcome.ok) {
-      const today = () => new Date().toISOString().slice(0, 10);
       // Long text: keep the skeleton until its pinyin is ready too, so the
       // result appears once, complete.
       const later = outcome.pinyinLater
         ? await requestPinyin(password, outcome.translation)
         : { pinyin: outcome.pinyin, costUsd: null };
       const costs = [outcome.costUsd, later.costUsd].filter((c): c is number => c !== null);
-      for (const cost of costs) setSpent(addSpent(cost, today()));
-      setBalanceTick((n) => n + 1);
+      const cost = costs.length ? costs.reduce((a, b) => a + b, 0) : null;
+      countCost(cost);
       if (run !== runRef.current) return;
       setLoading(false);
       const translated = {
@@ -451,9 +467,9 @@ function App({ version, reload }: VersionProps) {
         pinyin: later.pinyin,
         direction,
         variety,
-        costUsd: costs.length ? costs.reduce((a, b) => a + b, 0) : null,
+        costUsd: cost,
       };
-      setResult(translated);
+      setResult({ id: ++resultId.current, sourceText, contextNote, ...translated });
       setHistory(addHistory({ at: Date.now(), sourceText, contextNote, ...(!toEnglish && { formality }), ...translated }));
       // Ready for the next message, unless it is already being typed. The
       // translated one can be reopened from the recent translations.
@@ -476,7 +492,17 @@ function App({ version, reload }: VersionProps) {
     setContextNote(entry.contextNote);
     setVariety(entry.variety);
     setFormality(entry.formality);
-    setResult({ text: entry.text, pinyin: entry.pinyin, direction: entryDirection, variety: entry.variety, costUsd: entry.costUsd });
+    setResult({
+      id: ++resultId.current,
+      sourceText: entry.sourceText,
+      contextNote: entry.contextNote,
+      text: entry.text,
+      pinyin: entry.pinyin,
+      direction: entryDirection,
+      variety: entry.variety,
+      costUsd: entry.costUsd,
+    });
+    setExplaining(false);
     setError(null);
     setCopyState("idle");
     resultRef.current?.focus();
@@ -734,12 +760,7 @@ function App({ version, reload }: VersionProps) {
           {error ? (
             <p className="alert alert--block" role="alert">
               <AlertIcon />
-              <span>
-                {error.message}
-                {error.code === "rate_limited" && error.retryAfterSeconds
-                  ? ` Try again in ${error.retryAfterSeconds} s.`
-                  : ""}
-              </span>
+              <span>{failureText(error)}</span>
             </p>
           ) : null}
 
@@ -780,7 +801,10 @@ function App({ version, reload }: VersionProps) {
         {result ? (
           <div className="pane-foot">
             {result.costUsd !== null ? (
-              <span className="cost">This translation: {formatCost(result.costUsd)}</span>
+              <span className="cost">
+                <span className="cost-label">This translation: </span>
+                {formatCost(result.costUsd)}
+              </span>
             ) : null}
             <span role="status" className="status">
               {copyState === "copied"
@@ -789,14 +813,50 @@ function App({ version, reload }: VersionProps) {
                   ? "Couldn't copy. Press and hold the text to copy it."
                   : ""}
             </span>
-            <button type="button" className="btn btn--secondary" onClick={copy}>
+            <button
+              type="button"
+              className="btn btn--secondary btn--explain"
+              aria-expanded={explaining}
+              aria-controls="explanation"
+              title="Ask the AI what it means and when it's used"
+              onClick={() => setExplaining(!explaining)}
+            >
+              <ExplainIcon />
+              Explain
+            </button>
+            <button type="button" className="btn btn--secondary" aria-label="Copy translation" onClick={copy}>
               {copyState === "copied" ? <CheckIcon /> : <CopyIcon />}
-              Copy translation
+              <span>
+                Copy<span className="copy-what"> translation</span>
+              </span>
             </button>
           </div>
         ) : null}
+        {result ? (
+          <Explanation
+            key={result.id}
+            id="explanation"
+            open={explaining}
+            password={password}
+            input={{
+              chinese: resultToEnglish ? result.sourceText : result.text,
+              english: resultToEnglish ? result.text : result.sourceText,
+              direction: result.direction,
+              targetVariety: result.variety,
+              ...(result.contextNote.trim() !== "" && { contextNote: result.contextNote }),
+            }}
+            onCost={countCost}
+            onWrongPassword={(failure) => rejectPassword(failure.message)}
+          />
+        ) : null}
       </section>
     </form>
+    <FindWord
+      password={password}
+      variety={variety}
+      onCost={countCost}
+      onWrongPassword={(failure) => rejectPassword(failure.message)}
+    />
     <Words lists={words} onChange={changeWords} />
     <History
       entries={history}

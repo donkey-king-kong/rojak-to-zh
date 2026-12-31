@@ -34,11 +34,13 @@ Generic translators translate literally and misread Singlish. This one understan
 ## Capabilities and Constraints
 
 - Inputs: source text (max 4,000 characters), optional context note, target variety (Mainland / Singapore/Malaysia; default Mainland, last choice remembered).
-- Output: one translation in simplified characters, with Hanyu Pinyin above the Chinese words (can be hidden; docs/adr/0008), plus a copy button that copies only the Chinese, and the US$ cost of that translation. No notes, no alternatives.
+- Output: one translation in simplified characters, with Hanyu Pinyin above the Chinese words (can be hidden; docs/adr/0008), plus a copy button that copies only the Chinese, and the US$ cost of that translation. No notes or alternatives in the result itself; Explain gives them on request.
 - Spending: the header shows the DeepSeek balance left; tapping it shows topped-up and free credit and the US$ spent from this device (resettable). DeepSeek has no spend-history API, so spend is priced per request (docs/adr/0009).
 - Direction: detected from the source text, with a button to correct it. Chinese to English shows no pinyin, variety, tone or word lists.
 - Tone: matches the source text unless the owner picks Casual or Polite for that message (docs/adr/0012).
 - After a translation, the source text, context note, tone and any direction correction reset for the next message; the result stays. A failed translation keeps them.
+- Explain: a button beside Copy asks the AI what the Chinese means, when it is used, what else it could mean, and which words are worth knowing. It opens under the result, in both directions (docs/adr/0016).
+- Find a word: describe an idea in English and get up to six Chinese words, each with pinyin, usage, an example and a copy button (docs/adr/0016).
 - Word lists: the owner can mark English words to always keep or always translate (docs/adr/0011).
 - Recent translations: the last 30 on this device, to reopen, copy or delete.
 - New versions: on coming back to the page, an empty one refreshes itself; otherwise a button offers it and keeps the typed text (docs/adr/0015).

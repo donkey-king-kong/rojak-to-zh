@@ -45,6 +45,10 @@ function setSource(text: string) {
   fireEvent.change(screen.getByLabelText(/source text/i), { target: { value: text } });
 }
 
+/** The cost sits in two elements, so match their joined text. */
+const costText = (amount: string) => (_: string, element: Element | null) =>
+  element?.className === "cost" && element.textContent === `This translation: ${amount}`;
+
 describe("password gate", () => {
   it("shows only the gate when no password is stored", () => {
     render(<Translator />);
@@ -481,10 +485,10 @@ describe("spending", () => {
     await screen.findByRole("button", { name: /left/ });
     setSource("ok");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
-    expect(await screen.findByText("This translation: US$0.0012")).toBeTruthy();
+    expect(await screen.findByText(costText("US$0.0012"))).toBeTruthy();
     setSource("ok");
     await user.click(screen.getByRole("button", { name: /^translate$/i }));
-    await screen.findByText("This translation: US$0.0012");
+    await screen.findByText(costText("US$0.0012"));
     const stored = JSON.parse(window.localStorage.getItem("rojak.spent") ?? "null");
     expect(stored.usd).toBeCloseTo(0.0024, 10);
     await waitFor(() => expect(balanceMock.mock.calls.length).toBeGreaterThanOrEqual(3));
@@ -529,7 +533,7 @@ describe("long text", () => {
     expect(container.textContent).not.toContain("你好");
 
     deliver(jsonResponse({ pinyin: [{ text: "你好", pinyin: "nǐ hǎo" }], costUsd: 0.002 }));
-    expect(await screen.findByText("This translation: US$0.0120")).toBeTruthy();
+    expect(await screen.findByText(costText("US$0.0120"))).toBeTruthy();
     expect([...container.querySelectorAll(".reading")].map((rt) => rt.textContent)).toEqual(["nǐ", "hǎo"]);
     expect(screen.queryByLabelText("Translating")).toBeNull();
     expect(JSON.parse(window.localStorage.getItem("rojak.spent") ?? "null").usd).toBeCloseTo(0.012, 10);
@@ -589,7 +593,7 @@ describe("recent translations", () => {
     expect((screen.getByLabelText(/source text/i) as HTMLTextAreaElement).value).toBe("Eat already?");
     expect((screen.getByLabelText(/context note/i) as HTMLInputElement).value).toBe("to my boss");
     expect((screen.getByRole("radio", { name: /singapore/i }) as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText("This translation: US$0.0020")).toBeTruthy();
+    expect(screen.getByText(costText("US$0.0020"))).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("region", { name: "Natural Chinese" }));
     expect(fetchMock).not.toHaveBeenCalled();
     expect(window.localStorage.getItem(VARIETY_KEY)).toBeNull();
@@ -845,5 +849,141 @@ describe("new version", () => {
     comeBack();
     await settle();
     expect(check).toHaveBeenCalledTimes(1);
+  });
+});
+
+const explained = {
+  meaning: "Asks if takeaway is possible.",
+  usage: "Said to shop staff.",
+  alternatives: [],
+  words: [{ text: "打包", pinyin: "dǎ bāo", meaning: "to take away", usage: "Said when ordering." }],
+  costUsd: 0.001,
+};
+
+describe("explaining a translation", () => {
+  const explainCalls = () => fetchMock.mock.calls.filter(([url]) => url === "/api/explain");
+  const explainButton = () => screen.getByRole("button", { name: /^explain$/i });
+
+  function serve(explain: () => Response | Promise<Response>, translate: object = { translation: "能打包吗？" }) {
+    unlocked();
+    fetchMock.mockImplementation(async (url) => (url === "/api/explain" ? explain() : jsonResponse(translate)));
+  }
+
+  async function translated(text = "Can tapau or not?") {
+    const user = userEvent.setup();
+    render(<Translator />);
+    setSource(text);
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    await waitFor(() => explainButton());
+    return user;
+  }
+
+  it("asks only when clicked, once, and counts the cost", async () => {
+    serve(() => jsonResponse(explained));
+    const user = await translated();
+    expect(explainCalls()).toHaveLength(0);
+
+    await user.click(explainButton());
+    expect(await screen.findByText("Asks if takeaway is possible.")).toBeTruthy();
+    expect(screen.getByText("dǎ bāo")).toBeTruthy();
+    // The source text box was emptied, but the explanation still gets the message.
+    expect(JSON.parse(explainCalls()[0][1]?.body as string)).toEqual({
+      chinese: "能打包吗？",
+      english: "Can tapau or not?",
+      direction: "en-zh",
+      targetVariety: "mainland",
+    });
+    expect(JSON.parse(window.localStorage.getItem("rojak.spent") ?? "").usd).toBeCloseTo(0.001);
+
+    // Hiding and showing it again is free.
+    await user.click(explainButton());
+    expect(explainButton().getAttribute("aria-expanded")).toBe("false");
+    await user.click(explainButton());
+    expect(screen.getByText("Asks if takeaway is possible.")).toBeTruthy();
+    expect(explainCalls()).toHaveLength(1);
+  });
+
+  it("explains the received Chinese, not the English result", async () => {
+    serve(() => jsonResponse(explained), { translation: "Another time, maybe.", pinyin: null });
+    const user = await translated("改天吧");
+    await user.click(explainButton());
+    await screen.findByText("Asks if takeaway is possible.");
+    expect(JSON.parse(explainCalls()[0][1]?.body as string)).toMatchObject({
+      chinese: "改天吧",
+      english: "Another time, maybe.",
+      direction: "zh-en",
+    });
+  });
+
+  it("shows a failure and can try again", async () => {
+    let fail = true;
+    serve(() =>
+      fail
+        ? jsonResponse({ error: { code: "assist_failed", message: "The AI didn't answer properly." } }, 502)
+        : jsonResponse(explained),
+    );
+    const user = await translated();
+    await user.click(explainButton());
+    expect((await screen.findByRole("alert")).textContent).toMatch(/didn't answer/);
+    fail = false;
+    await user.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByText("Asks if takeaway is possible.")).toBeTruthy();
+  });
+
+  it("drops an explanation that arrives after the next translation, but counts it", async () => {
+    let finish: (r: Response) => void = () => {};
+    serve(() => new Promise<Response>((resolve) => (finish = resolve)));
+    const user = await translated();
+    await user.click(explainButton());
+    setSource("Next one");
+    await user.click(screen.getByRole("button", { name: /^translate$/i }));
+    await waitFor(() => expect(explainButton().getAttribute("aria-expanded")).toBe("false"));
+    await act(async () => finish(jsonResponse(explained)));
+    expect(screen.queryByText("Asks if takeaway is possible.")).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem("rojak.spent") ?? "").usd).toBeCloseTo(0.001);
+  });
+});
+
+describe("finding a word", () => {
+  const word = {
+    text: "舍不得",
+    pinyin: "shě bu de",
+    meaning: "can't bear to let go",
+    usage: "Everyday speech.",
+    example: { chinese: "我舍不得走。", english: "I don't want to leave." },
+  };
+
+  async function search(body: object, status = 200) {
+    unlocked();
+    window.localStorage.setItem(VARIETY_KEY, "sg-my");
+    fetchMock.mockResolvedValue(jsonResponse(body, status));
+    const user = userEvent.setup();
+    render(<Translator />);
+    await user.click(screen.getByText("Find a word"));
+    await user.type(screen.getByLabelText(/describe what/i), "not wanting it to end");
+    await user.click(screen.getByRole("button", { name: /find words/i }));
+    return user;
+  }
+
+  it("sends the description and shows the words with an example", async () => {
+    await search({ words: [word], costUsd: 0.002 });
+    expect(await screen.findByText("舍不得")).toBeTruthy();
+    expect(screen.getByText("shě bu de")).toBeTruthy();
+    expect(screen.getByText("我舍不得走。")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy 舍不得" })).toBeTruthy();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/find-words");
+    expect(JSON.parse(init?.body as string)).toEqual({ description: "not wanting it to end", targetVariety: "sg-my" });
+    expect(JSON.parse(window.localStorage.getItem("rojak.spent") ?? "").usd).toBeCloseTo(0.002);
+  });
+
+  it("suggests another description when nothing fits", async () => {
+    await search({ words: [], costUsd: null });
+    expect(await screen.findByText(/no word found/i)).toBeTruthy();
+  });
+
+  it("goes back to the gate on a wrong password", async () => {
+    await search({ error: { code: "wrong_password", message: "That password isn't right." } }, 401);
+    expect(await screen.findByRole("button", { name: /unlock/i })).toBeTruthy();
   });
 });
