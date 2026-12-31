@@ -1,9 +1,12 @@
+import { parseExplanation, parseFoundWords, type Explanation, type FoundWord } from "../translation/assist-reply";
+import type { ExplainInput, FindWordsInput } from "../translation/assist-prompt";
 import type { Direction } from "../translation/direction";
 import { validateSegments } from "../translation/segments";
 import type { Formality, Segment, TargetVariety } from "../translation/types";
 
 export const MAX_SOURCE_CHARS = 4000;
 export const MAX_NOTE_CHARS = 300;
+export const MAX_DESCRIPTION_CHARS = 300;
 
 export type ApiErrorCode =
   | "wrong_password"
@@ -12,6 +15,7 @@ export type ApiErrorCode =
   | "rate_limited"
   | "server_misconfigured"
   | "translation_failed"
+  | "assist_failed"
   | "network"
   | "unknown";
 
@@ -35,7 +39,9 @@ export type TranslateOutcome =
       /** Long text: the pinyin is not included and comes from `requestPinyin`. */
       pinyinLater: boolean;
     }
-  | { ok: false; code: ApiErrorCode; message: string; retryAfterSeconds?: number };
+  | ApiFailure;
+
+export type ApiFailure = { ok: false; code: ApiErrorCode; message: string; retryAfterSeconds?: number };
 
 const SERVER_CODES: readonly ApiErrorCode[] = [
   "wrong_password",
@@ -44,6 +50,7 @@ const SERVER_CODES: readonly ApiErrorCode[] = [
   "rate_limited",
   "server_misconfigured",
   "translation_failed",
+  "assist_failed",
 ];
 
 const STATUS_FALLBACK: Record<number, ApiErrorCode> = {
@@ -62,6 +69,7 @@ const FALLBACK_MESSAGES: Record<ApiErrorCode, string> = {
   rate_limited: "Too many requests. Please wait a moment and try again.",
   server_misconfigured: "The server isn't set up correctly. Please tell the site owner.",
   translation_failed: "The translation didn't work. Please try again.",
+  assist_failed: "The AI didn't answer properly. Please try again.",
   network: "Can't reach the server. Check your connection.",
   unknown: "Something went wrong. Please try again.",
 };
@@ -77,28 +85,21 @@ function parseRetryAfter(value: string | null): number | undefined {
   return seconds > 0 ? seconds : undefined;
 }
 
-export async function requestTranslation(
-  request: TranslateRequest,
-  fetchImpl: typeof fetch = fetch,
-): Promise<TranslateOutcome> {
-  const note = request.contextNote?.trim() ? request.contextNote : undefined;
+const unknownFailure = (): ApiFailure => ({ ok: false, code: "unknown", message: FALLBACK_MESSAGES.unknown });
+
+/** POSTs JSON to one of our routes. Every failure comes back with a message to show. */
+async function post(
+  path: string,
+  password: string,
+  payload: object,
+  fetchImpl: typeof fetch,
+): Promise<{ ok: true; body: Record<string, unknown> } | ApiFailure> {
   let response: Response;
   try {
-    response = await fetchImpl("/api/translate", {
+    response = await fetchImpl(path, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-app-password": request.password,
-      },
-      body: JSON.stringify({
-        sourceText: request.sourceText,
-        ...(note !== undefined && { contextNote: note }),
-        targetVariety: request.targetVariety,
-        ...(request.direction === "zh-en" && { direction: request.direction }),
-        ...(request.formality && { formality: request.formality }),
-        ...(request.keepWords?.length && { keepWords: request.keepWords }),
-        ...(request.translateWords?.length && { translateWords: request.translateWords }),
-      }),
+      headers: { "Content-Type": "application/json", "x-app-password": password },
+      body: JSON.stringify(payload),
     });
   } catch {
     return { ok: false, code: "network", message: FALLBACK_MESSAGES.network };
@@ -110,24 +111,12 @@ export async function requestTranslation(
   } catch {
     body = undefined;
   }
-
-  if (response.ok) {
-    const { translation, pinyin, costUsd, pinyinLater } = (body ?? {}) as Record<string, unknown>;
-    if (typeof translation === "string" && translation !== "") {
-      return {
-        ok: true,
-        translation,
-        pinyin: validateSegments(translation, pinyin),
-        costUsd: validCost(costUsd),
-        pinyinLater: pinyinLater === true,
-      };
-    }
-    return { ok: false, code: "unknown", message: FALLBACK_MESSAGES.unknown };
-  }
+  if (response.ok) return { ok: true, body: (body ?? {}) as Record<string, unknown> };
 
   const error = (body as { error?: { code?: unknown; message?: unknown } } | undefined)?.error;
   const serverCode = SERVER_CODES.find((c) => c === error?.code);
-  const code: ApiErrorCode = serverCode ?? STATUS_FALLBACK[response.status] ?? "unknown";
+  let code: ApiErrorCode = serverCode ?? STATUS_FALLBACK[response.status] ?? "unknown";
+  if (code === "translation_failed" && path !== "/api/translate") code = "assist_failed";
   const message =
     serverCode && typeof error?.message === "string" && error.message
       ? error.message
@@ -141,6 +130,69 @@ export async function requestTranslation(
     message,
     ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),
   };
+}
+
+/** The message to show, with the wait when there is one. */
+export const failureText = (failure: ApiFailure): string =>
+  failure.retryAfterSeconds ? `${failure.message} Try again in ${failure.retryAfterSeconds} s.` : failure.message;
+
+export async function requestTranslation(
+  request: TranslateRequest,
+  fetchImpl: typeof fetch = fetch,
+): Promise<TranslateOutcome> {
+  const note = request.contextNote?.trim() ? request.contextNote : undefined;
+  const outcome = await post(
+    "/api/translate",
+    request.password,
+    {
+      sourceText: request.sourceText,
+      ...(note !== undefined && { contextNote: note }),
+      targetVariety: request.targetVariety,
+      ...(request.direction === "zh-en" && { direction: request.direction }),
+      ...(request.formality && { formality: request.formality }),
+      ...(request.keepWords?.length && { keepWords: request.keepWords }),
+      ...(request.translateWords?.length && { translateWords: request.translateWords }),
+    },
+    fetchImpl,
+  );
+  if (!outcome.ok) return outcome;
+  const { translation, pinyin, costUsd, pinyinLater } = outcome.body;
+  if (typeof translation !== "string" || translation === "") return unknownFailure();
+  return {
+    ok: true,
+    translation,
+    pinyin: validateSegments(translation, pinyin),
+    costUsd: validCost(costUsd),
+    pinyinLater: pinyinLater === true,
+  };
+}
+
+export type ExplainOutcome = { ok: true; explanation: Explanation; costUsd: number | null } | ApiFailure;
+
+/** POST /api/explain: what the Chinese means and when it is used (ADR-0016). */
+export async function requestExplanation(
+  password: string,
+  input: ExplainInput,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ExplainOutcome> {
+  const outcome = await post("/api/explain", password, input, fetchImpl);
+  if (!outcome.ok) return outcome;
+  const explanation = parseExplanation(outcome.body);
+  return explanation ? { ok: true, explanation, costUsd: validCost(outcome.body.costUsd) } : unknownFailure();
+}
+
+export type FindWordsOutcome = { ok: true; words: FoundWord[]; costUsd: number | null } | ApiFailure;
+
+/** POST /api/find-words: Chinese words for an idea described in English (ADR-0016). */
+export async function requestWords(
+  password: string,
+  input: FindWordsInput,
+  fetchImpl: typeof fetch = fetch,
+): Promise<FindWordsOutcome> {
+  const outcome = await post("/api/find-words", password, input, fetchImpl);
+  if (!outcome.ok) return outcome;
+  const words = parseFoundWords(outcome.body);
+  return words ? { ok: true, words, costUsd: validCost(outcome.body.costUsd) } : unknownFailure();
 }
 
 const validCost = (v: unknown): number | null =>

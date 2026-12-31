@@ -92,6 +92,14 @@ export const CloseIcon = () => (
   </Icon>
 );
 
+/** A speech bubble with lines: what was said, explained. */
+export const ExplainIcon = () => (
+  <Icon>
+    <path d="M6 4.5h12A2.5 2.5 0 0 1 20.5 7v7a2.5 2.5 0 0 1-2.5 2.5h-6L7.5 20v-3.5H6A2.5 2.5 0 0 1 3.5 14V7A2.5 2.5 0 0 1 6 4.5Z" />
+    <path d="M8 9h8M8 12.25h5" />
+  </Icon>
+);
+
 export const TrashIcon = () => (
   <Icon>
     <path d="M4.5 7h15M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2M6.5 7l.8 11.2a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8L17.5 7M10.25 11v5M13.75 11v5" />

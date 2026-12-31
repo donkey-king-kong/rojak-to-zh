@@ -915,6 +915,153 @@ kbd {
   display: none;
 }
 
+/* ---------- Explanation and Find a word ---------- */
+
+/* Pressed while its panel is open. */
+.btn--explain[aria-expanded="true"] {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Reading text, a step below the result it explains. */
+.explain {
+  padding: 1rem 1.125rem 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.explain-body {
+  display: grid;
+  gap: 1.125rem;
+  animation: resolve 220ms var(--ease) both;
+}
+
+.explain h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.explain-part > p,
+.explain-part > ul:not(.entries) {
+  max-width: 65ch;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.explain-part > ul:not(.entries) {
+  padding-left: 1.125rem;
+}
+
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  padding: 0.625rem 0;
+  font-size: 0.9375rem;
+}
+
+.entry + .entry {
+  border-top: 1px solid var(--border);
+}
+
+.entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.entry-word {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.625rem;
+  min-width: 0;
+}
+
+.entry-zh {
+  font-family: var(--font-zh);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.entry-pinyin {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ruby);
+}
+
+.entry-meaning {
+  font-weight: 600;
+}
+
+.entry-usage {
+  max-width: 65ch;
+  color: var(--text-2);
+}
+
+.entry-example {
+  display: grid;
+  margin-top: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+
+.entry-example > :first-child {
+  font-family: var(--font-zh);
+  font-size: 1rem;
+}
+
+.entry-example > :last-child {
+  font-size: 0.875rem;
+  color: var(--text-2);
+}
+
+.assist-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  min-height: var(--tap);
+}
+
+.assist-foot .status {
+  flex: none;
+}
+
+.explain .btn--quiet {
+  flex: none;
+}
+
+.find {
+  margin-top: 1rem;
+}
+
+.find-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.find-form .limit {
+  padding: 0;
+}
+
+.find-results:empty {
+  display: none;
+}
+
+.find .entries {
+  animation: resolve 220ms var(--ease) both;
+}
+
 /* ---------- Your words ---------- */
 
 .words {
@@ -1232,6 +1379,24 @@ details[open] > .fold-summary::after {
     align-items: center;
   }
 
+  /* A long explanation doesn't stretch the source text beside it. */
+  .workspace:has(.btn--explain[aria-expanded="true"]) .pane--source {
+    align-self: start;
+  }
+
+  .find-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .find-form .label,
+  .find-form .limit {
+    grid-column: 1 / -1;
+  }
+
+  .explain {
+    padding-inline: 1.5rem;
+  }
+
   .pane-head,
   .history-open,
   .history-foot {
@@ -1354,6 +1519,15 @@ details[open] > .fold-summary::after {
   .pane-foot {
     padding-block: 0.5rem;
   }
+
+  /* Room for Explain and Copy on one line; the amount still shows. */
+  .cost-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
 }
 
 @media (max-width: 24.5rem) {
@@ -1474,9 +1648,14 @@ details[open] > .fold-summary::after {
     font-size: 1.1875rem;
   }
 
+  .find,
   .words,
   .history {
     margin-top: 0.5rem;
+  }
+
+  .explain {
+    padding: 0.75rem 0.875rem 0.25rem;
   }
 
   .fold-summary,
@@ -1498,6 +1677,15 @@ details[open] > .fold-summary::after {
 
 /* On a phone the selector just above already names the variety. */
 @media (max-width: 30rem) {
+  /* The button's label still says it in full. */
+  .copy-what {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
   .pane--result .badge,
   .words-hint {
     display: none;

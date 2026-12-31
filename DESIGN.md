@@ -38,6 +38,9 @@ Radii: 14px cards, 10px controls, 9px segments, pills for badges. Shadows are so
 - **Direction button:** first in the toolbar, always shown: "English → Chinese" or "Chinese → English" with the target in jade and a swap icon. The variety selector follows it only when the target is Chinese.
 - **English result:** the UI face at 1.375rem (1.125rem past 200 characters), a step under the Chinese.
 - **Tone:** a three-part segmented control under the context note, on a `--bg` track because it sits in the `--surface-2` well.
+- **Explain:** a secondary button before Copy, jade-soft while open. The explanation unfolds under it in the result pane, not in a popover: it is too long for one, and the popup is too narrow. Reading size (0.9375rem), with a line saying AI wrote it.
+- **Word entry:** Chinese at 1.25rem with pinyin beside it, then the meaning in semibold and the usage in `--text-2`; hairlines between entries. Shared by Explain and Find a word.
+- **Find a word:** a folded card, first under the panes; examples sit in a `--surface-2` well.
 - **Your words:** a folded card under the panes; add a word with its rule, remove it from its pill.
 - **Recent translations:** a folded card under the panes, with a count, like Your words; hairline rows with the Chinese first, then the source text and time, each cut to one line. Hidden when empty.
 - **New version:** a secondary button with the lift shadow, floating at the bottom centre so nothing shifts; only when a newer version is deployed and the page has text or a result.
