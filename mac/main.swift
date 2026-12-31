@@ -80,6 +80,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         if !loaded && !webView.isLoading { load() } // It failed before; try again.
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        // A menu bar popover opens above the input method's suggestion list and
+        // hides it. This level is below that list but still above other apps.
+        popover.contentViewController?.view.window?.level = .floating
         popover.contentViewController?.view.window?.makeKey()
         focusSource()
     }
